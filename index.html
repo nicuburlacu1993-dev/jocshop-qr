@@ -1,286 +1,199 @@
 <!DOCTYPE html>
 <html lang="ro">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>JocShop CRM — Scaner QR</title>
-  <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.min.js"></script>
-  <style>
-    body {
-      font-family: system-ui, -apple-system, Arial, sans-serif;
-      margin: 14px;
-      background: #111;
-      color: #f5f5f5;
-    }
-    .card {
-      max-width: 480px;
-      margin: 0 auto;
-      background: #1c1c1e;
-      padding: 16px;
-      border-radius: 12px;
-    }
-    h2 {
-      margin: 0 0 10px;
-      font-size: 20px;
-    }
-    label {
-      display: block;
-      margin-top: 10px;
-      font-size: 13px;
-      color: #d1d1d6;
-    }
-    select, input, button {
-      width: 100%;
-      padding: 11px;
-      margin-top: 6px;
-      border-radius: 8px;
-      border: 1px solid #3a3a3c;
-      font-size: 16px;
-      box-sizing: border-box;
-    }
-    select, input {
-      background: #2c2c2e;
-      color: #fff;
-    }
-    button {
-      background: #0a84ff;
-      color: #fff;
-      border: none;
-      font-weight: 600;
-      cursor: pointer;
-    }
-    button.secondary {
-      background: #3a3a3c;
-    }
-    .row-btns {
-      display: grid;
-      grid-template-columns: 1fr 1fr;
-      gap: 8px;
-      margin-top: 6px;
-    }
-    .row-btns button {
-      margin-top: 0;
-    }
-    video {
-      width: 100%;
-      border-radius: 10px;
-      margin-top: 12px;
-      background: #000;
-      display: none;
-    }
-    canvas {
-      display: none;
-    }
-    .log {
-      margin-top: 12px;
-      padding: 10px;
-      border-radius: 8px;
-      background: #2c2c2e;
-      font-size: 14px;
-      white-space: pre-wrap;
-      word-break: break-word;
-    }
-    .hint {
-      margin-top: 8px;
-      font-size: 12px;
-      color: #98989f;
-    }
-  </style>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>JocShop CRM — Scaner QR</title>
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, Arial, sans-serif; margin: 14px; background: #111; color: #f5f5f5; }
+  .card { max-width: 480px; margin: 0 auto; background: #1c1c1e; padding: 16px; border-radius: 12px; }
+  h2 { margin: 0 0 10px; font-size: 20px; }
+  label { display: block; margin-top: 10px; font-size: 13px; color: #d1d1d6; }
+  select, input, button { width: 100%; padding: 12px; margin-top: 6px; border-radius: 8px; border: 1px solid #3a3a3c; font-size: 16px; box-sizing: border-box; background: #2c2c2e; color: #fff; }
+  button { background: #0a84ff; border: none; font-weight: 600; }
+  button.secondary { background: #3a3a3c; }
+  button.on { background: #ffd60a; color: #000; }
+  .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+  video { display: none; width: 100%; height: 45vh; object-fit: cover; margin-top: 10px; border-radius: 10px; background: #000; }
+  canvas { display: none; }
+  #log { margin-top: 10px; padding: 12px; border-radius: 8px; background: #2c2c2e; word-break: break-word; }
+  #log.ok { background: #1c5c33; }
+  #log.bad { background: #7a241c; }
+  .settings { margin-top: 24px; border-top: 1px solid #3a3a3c; }
+</style>
 </head>
 <body>
-  <div class="card">
-    <h2>Scaner QR AWB — JocShop CRM</h2>
+<div class="card">
+  <h2>Scaner QR AWB — JocShop CRM</h2>
 
-    <label for="statusSelect">Status nou la scanare:</label>
-    <select id="statusSelect">
-      <option value="Nouă">Nouă</option>
-      <option value="În livrare" selected>În livrare</option>
-      <option value="Tentativă de livrare">Tentativă de livrare</option>
-      <option value="Livrată">Livrată</option>
-      <option value="Încasată">Încasată</option>
-      <option value="Retur/Refuz">Retur/Refuz</option>
-      <option value="Anulată">Anulată</option>
-    </select>
+  <label for="statusSelect">Status nou la scanare:</label>
+  <select id="statusSelect">
+    <option>Nouă</option>
+    <option selected>În livrare</option>
+    <option>Tentativă de livrare</option>
+    <option>Livrată</option>
+    <option>Încasată</option>
+    <option>Retur/Refuz</option>
+    <option>Anulată</option>
+  </select>
 
-    <label for="urlInput">URL Web App Apps Script (/exec):</label>
-    <input id="urlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec" />
+  <label for="codManual">AWB:</label>
+  <input id="codManual" placeholder="ex. JOC24518521226-1/1">
+  <button id="btnTrimite" type="button">Actualizează statusul</button>
+  <div id="log">Pregătit.</div>
 
-    <label for="tokenInput">Token (opțional):</label>
-    <input id="tokenInput" type="password" placeholder="SCANNER_TOKEN" />
-
-    <div class="row-btns">
-      <button id="btnStart" type="button">Pornește camera</button>
-      <button id="btnStop" class="secondary" type="button">Oprește camera</button>
-    </div>
-
-    <video id="video" playsinline muted></video>
-    <canvas id="canvas"></canvas>
-
-    <label for="codManual">Sau introdu / lipește AWB:</label>
-    <input id="codManual" type="text" placeholder="ex. JOC24518521226-1/1" />
-    <button id="btnTrimite" type="button">Actualizează statusul</button>
-
-    <div id="log" class="log">Pregătit.</div>
-    <div class="hint">În modul no-cors, confirmarea finală o vezi în foaia Comenzi (col. J) și în Apps Script → Executions.</div>
+  <div class="row">
+    <button id="btnStart" type="button">Pornește</button>
+    <button id="btnStop" class="secondary" type="button">Oprește</button>
+    <button id="btnBlit" class="secondary" type="button">🔦 Bliț</button>
   </div>
+  <video id="video" playsinline muted></video>
+  <canvas id="canvas"></canvas>
 
-  <script>
-    // Poți lăsa gol aici și completa URL-ul direct în câmpul de pe ecran (se salvează local)
-    const DEFAULT_WEB_APP_URL = 'https://script.google.com/macros/s/AKfycbyDk7E2wOn09bR54b5-ie-s4ikHgVJlk2_ikSb6UsvfekwHHpnCJhmq0nokBnC74Mil/exec';
+  <div class="settings">
+    <label for="urlInput">URL Web App (/exec):</label>
+    <input id="urlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+    <label for="tokenInput">Token (parola de scanare):</label>
+    <input id="tokenInput" type="password" placeholder="Obligatoriu">
+  </div>
+</div>
 
-    const urlInput = document.getElementById('urlInput');
-    const tokenInput = document.getElementById('tokenInput');
-    const statusSelect = document.getElementById('statusSelect');
-    const codManual = document.getElementById('codManual');
-    const video = document.getElementById('video');
-    const canvas = document.getElementById('canvas');
-    const ctx = canvas.getContext('2d', { willReadFrequently: true });
-    const logEl = document.getElementById('log');
+<script>
+const $ = id => document.getElementById(id);
+const video = $('video'), canvas = $('canvas');
+const ctx = canvas.getContext('2d', { willReadFrequently: true });
+let stream = null, starting = false, torchOn = false, busy = false;
+let lastCode = '', lastSeen = 0, audio = null;
 
-    let stream = null;
-    let scanning = false;
-    let ultimulCod = '';
-    let ultimulTimp = 0;
+const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
+const load = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
 
-    // Încarcă setările salvate
-    const savedUrl = localStorage.getItem('jocshop_qr_url') || '';
-    const savedToken = localStorage.getItem('jocshop_qr_token') || '';
-    const savedStatus = localStorage.getItem('jocshop_qr_status') || '';
+$('urlInput').value = load('jocshop_qr_url');
+$('tokenInput').value = load('jocshop_qr_token');
+if (load('jocshop_qr_status')) $('statusSelect').value = load('jocshop_qr_status');
+$('urlInput').onchange = e => save('jocshop_qr_url', e.target.value.trim());
+$('tokenInput').onchange = e => save('jocshop_qr_token', e.target.value.trim());
+$('statusSelect').onchange = e => { save('jocshop_qr_status', e.target.value); lastCode = ''; };
 
-    if (savedUrl) {
-      urlInput.value = savedUrl;
-    } else if (DEFAULT_WEB_APP_URL.startsWith('https://')) {
-      urlInput.value = DEFAULT_WEB_APP_URL;
-    }
-    if (savedToken) tokenInput.value = savedToken;
-    if (savedStatus && [...statusSelect.options].some(o => o.value === savedStatus)) {
-      statusSelect.value = savedStatus;
-    }
+function log(text, type) { $('log').textContent = text; $('log').className = type || ''; }
 
-    urlInput.addEventListener('change', () => localStorage.setItem('jocshop_qr_url', urlInput.value.trim()));
-    tokenInput.addEventListener('change', () => localStorage.setItem('jocshop_qr_token', tokenInput.value.trim()));
-    statusSelect.addEventListener('change', () => localStorage.setItem('jocshop_qr_status', statusSelect.value));
+// Sunetul trebuie activat printr-o atingere (cerință iPhone)
+function unlockAudio() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== 'running') audio.resume();
+  } catch (e) {}
+}
+document.addEventListener('click', unlockAudio);
 
-    function setLog(msg) {
-      logEl.textContent = msg;
-    }
+function beep(freq, start, length) {
+  if (!audio) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.type = 'square';
+  o.frequency.value = freq;
+  g.gain.value = 1;
+  o.connect(g); g.connect(audio.destination);
+  o.start(audio.currentTime + start);
+  o.stop(audio.currentTime + start + length);
+}
+function signalScan() { beep(2000, 0, 0.25); navigator.vibrate?.([300, 100, 300]); }
+function signalError() { beep(300, 0, 0.3); beep(300, 0.4, 0.3); navigator.vibrate?.([600, 150, 600]); }
 
-    function beepConfirmare() {
-      try {
-        if (navigator.vibrate) navigator.vibrate(120);
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-        const c = new AudioCtx();
-        const o = c.createOscillator();
-        const g = c.createGain();
-        o.type = 'sine';
-        o.frequency.value = 880;
-        g.gain.value = 0.08;
-        o.connect(g);
-        g.connect(c.destination);
-        o.start();
-        setTimeout(() => {
-          o.stop();
-          c.close();
-        }, 120);
-      } catch (_) {}
-    }
+async function send(raw) {
+  const up = String(raw || '').trim().toUpperCase();
+  const cod = (up.match(/JOC[A-Z0-9]{4,20}/) || [up.replace(/-\d+\/\d+$/, '')])[0];
+  if (!cod || busy) return;
 
-    function extrageCodAwb(raw) {
-      const up = String(raw || '').trim().toUpperCase();
-      if (!up) return '';
-      const m = up.match(/JOC[A-Z0-9]{4,20}/);
-      if (m) return m[0];
-      return up.replace(/-\d+\/\d+$/, '');
-    }
+  const url = $('urlInput').value.trim();
+  const token = $('tokenInput').value.trim();
+  const status = $('statusSelect').value;
+  if (!url.startsWith('https://') || !token) {
+    signalError();
+    return log('Completează URL și Token jos în pagină.', 'bad');
+  }
+  save('jocshop_qr_url', url);
+  save('jocshop_qr_token', token);
 
-    async function trimiteCod(codBrut) {
-      const cod = extrageCodAwb(codBrut);
-      if (!cod) return;
-
-      const acum = Date.now();
-      if (cod === ultimulCod && acum - ultimulTimp < 4000) return;
-      ultimulCod = cod;
-      ultimulTimp = acum;
-
-      const webAppUrl = (urlInput.value || '').trim();
-      const status = statusSelect.value;
-      const token = (tokenInput.value || '').trim();
-
-      if (!webAppUrl.startsWith('https://')) {
-        setLog('Completează URL-ul /exec din Apps Script.');
-        return;
-      }
-
-      localStorage.setItem('jocshop_qr_url', webAppUrl);
-      localStorage.setItem('jocshop_qr_token', token);
-
-      setLog(`Se trimite ${cod} → ${status}...`);
-      try {
-        await fetch(webAppUrl, {
-          method: 'POST',
-          mode: 'no-cors',
-          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-          body: JSON.stringify({ cod, status, token })
-        });
-        beepConfirmare();
-        codManual.value = '';
-        setLog(`Trimis ${cod} → ${status}. Verifică foaia Comenzi (col. J) sau Executions.`);
-      } catch (err) {
-        setLog('Eroare trimitere: ' + err);
-      }
-    }
-
-    async function startCamera() {
-      try {
-        stream = await navigator.mediaDevices.getUserMedia({
-          video: { facingMode: { ideal: 'environment' } },
-          audio: false
-        });
-        video.srcObject = stream;
-        video.style.display = 'block';
-        await video.play();
-        scanning = true;
-        setLog('Cameră pornită. Îndreaptă spre codul QR...');
-
-        const tick = async () => {
-          if (!scanning) return;
-          if (video.readyState === video.HAVE_ENOUGH_DATA) {
-            canvas.width = video.videoWidth;
-            canvas.height = video.videoHeight;
-            ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-            const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
-            const qr = window.jsQR ? window.jsQR(img.data, img.width, img.height) : null;
-            if (qr && qr.data) {
-              await trimiteCod(qr.data);
-            }
-          }
-          requestAnimationFrame(tick);
-        };
-        requestAnimationFrame(tick);
-      } catch (err) {
-        setLog('Cameră indisponibilă: ' + err);
-      }
-    }
-
-    function stopCamera() {
-      scanning = false;
-      if (stream) {
-        stream.getTracks().forEach(t => t.stop());
-        stream = null;
-      }
-      video.style.display = 'none';
-      setLog('Cameră oprită.');
-    }
-
-    document.getElementById('btnStart').addEventListener('click', startCamera);
-    document.getElementById('btnStop').addEventListener('click', stopCamera);
-    document.getElementById('btnTrimite').addEventListener('click', () => {
-      trimiteCod(codManual.value);
+  busy = true;
+  log(`Se trimite ${cod} → ${status}...`);
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ cod, status, token })
     });
-    codManual.addEventListener('keydown', (e) => {
-      if (e.key === 'Enter') trimiteCod(codManual.value);
-    });
-  </script>
+    const data = await r.json();
+    log(data.mesaj, data.ok ? 'ok' : 'bad');
+    if (data.ok) $('codManual').value = '';
+    else signalError();
+  } catch (e) {
+    signalError();
+    log('Nu am primit confirmare. Verifică în tabel înainte de a repeta.', 'bad');
+  }
+  busy = false;
+}
+
+function tick() {
+  if (!stream) return;
+  if (!busy && video.readyState === video.HAVE_ENOUGH_DATA) {
+    canvas.width = video.videoWidth;
+    canvas.height = video.videoHeight;
+    ctx.drawImage(video, 0, 0);
+    const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const qr = window.jsQR?.(img.data, img.width, img.height);
+    if (qr?.data) {
+      const isNew = qr.data !== lastCode || Date.now() - lastSeen > 4000;
+      lastCode = qr.data;
+      lastSeen = Date.now();
+      if (isNew) { signalScan(); send(qr.data); }
+    }
+  }
+  requestAnimationFrame(tick);
+}
+
+$('btnStart').onclick = async () => {
+  if (stream || starting) return;
+  starting = true;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+    video.srcObject = stream;
+    video.style.display = 'block';
+    await video.play();
+    log('Cameră pornită. Îndreaptă spre codul QR.');
+    tick();
+  } catch (e) {
+    log('Cameră indisponibilă: ' + e, 'bad');
+  }
+  starting = false;
+};
+
+$('btnStop').onclick = () => {
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  torchOn = false;
+  $('btnBlit').className = 'secondary';
+  video.style.display = 'none';
+  log('Cameră oprită.');
+};
+
+$('btnBlit').onclick = async () => {
+  const track = stream?.getVideoTracks()[0];
+  if (!track) return log('Pornește mai întâi camera.', 'bad');
+  if (!track.getCapabilities?.().torch) return log('Acest browser nu permite controlul blițului.', 'bad');
+  try {
+    await track.applyConstraints({ advanced: [{ torch: !torchOn }] });
+    torchOn = !torchOn;
+    $('btnBlit').className = torchOn ? 'on' : 'secondary';
+  } catch (e) {
+    log('Blițul nu a pornit: ' + e, 'bad');
+  }
+};
+
+$('btnTrimite').onclick = () => send($('codManual').value);
+$('codManual').onkeydown = e => { if (e.key === 'Enter') { unlockAudio(); send(e.target.value); } };
+</script>
 </body>
 </html>
