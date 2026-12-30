@@ -51,11 +51,11 @@
     <option>Anulată</option>
   </select>
 
-  <label for="codManual">AWB sau telefon:</label>
+  <label for="codManual">Nr. comandă, telefon sau AWB:</label>
   <input id="codManual" placeholder="ex. JOC24518521226-1/1">
   <div class="two">
     <button id="btnTrimite" type="button" aria-pressed="true">Actualizează statusul</button>
-    <button id="btnView" class="secondary" type="button" aria-pressed="false">Doar scanare</button>
+    <button id="btnView" class="secondary" type="button" aria-pressed="false">Caută comanda</button>
   </div>
   <div id="log">Pregătit.</div>
 
@@ -81,7 +81,7 @@ const $ = id => document.getElementById(id);
 const video = $('video'), canvas = $('canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 let stream = null, starting = false, torchOn = false, busy = false;
-let lastCode = '', lastSeen = 0, audio = null, viewOnly = false;
+let lastCode = '', lastSeen = 0, audio = null, viewOnly = false, selected = null;
 
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const load = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -116,6 +116,7 @@ function beep(freq, start, length) {
   o.stop(audio.currentTime + start + length);
 }
 function showOrder(c) {
+  selected = c || null;
   const box = $('order');
   box.textContent = '';
   box.style.display = c ? 'block' : 'none';
@@ -125,7 +126,7 @@ function showOrder(c) {
     d.textContent = lines.filter(Boolean).join('\n');
     box.appendChild(d);
   };
-  text([`Comanda #${c.nr}`, c.client, `Adresa: ${c.adresa}`, `Telefon: ${c.telefon}`]);
+  text([`Comanda #${c.nr}`, c.status && `Status: ${c.status}`, c.client, `Adresa: ${c.adresa}`, `Telefon: ${c.telefon}`]);
   const table = document.createElement('table');
   const row = (name, qty, tag) => {
     const tr = table.insertRow();
@@ -186,15 +187,17 @@ async function cauta(raw) {
   if (!url || !token) return log('Completează URL și Token jos în pagină.', 'bad');
   busy = true;
   showOrder(null);
-  log('Caut după telefon...');
+  log('Caut comanda...');
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ actiune: 'cauta', telefon: raw, token }) });
     const j = await r.json();
     if (!j.ok) log(j.mesaj, 'bad');
     else {
-      log(`Comenzi găsite: ${j.comenzi.length}. Statusul nu s-a schimbat.`, 'ok');
-      showOrder(j.comenzi[0]);
+      const multe = j.comenzi.length > 1;
+      log(multe ? `Comenzi găsite: ${j.total}. Alege una:` : 'Comandă găsită. Statusul nu s-a schimbat.', 'ok');
+      showOrder(multe ? null : j.comenzi[0]);
+      $('codManual').value = '';
       if (j.comenzi.length > 1) j.comenzi.forEach(c => {
         const b = document.createElement('button');
         b.type = 'button';
@@ -305,7 +308,12 @@ $('btnBlit').onclick = async () => {
 
 $('btnTrimite').onclick = () => {
   setViewOnly(false);
-  send($('codManual').value);
+  const q = $('codManual').value.trim();
+  if (q) return send(q);
+  if (!selected) return log('Caută sau scanează o comandă. Dacă sunt mai multe, alege una.', 'bad');
+  const m = (selected.link || '').match(/range=A(\d+)/);
+  if (m && selected.telefon) schimbaStatus(m[1], selected.telefon);
+  else send(selected.nr);
 };
 function setViewOnly(on) {
   viewOnly = on;
@@ -317,9 +325,13 @@ function setViewOnly(on) {
 }
 $('btnView').onclick = () => {
   if (busy) return;
+  const q = $('codManual').value.trim();
+  if (q) {
+    setViewOnly(true);
+    return cauta(q);
+  }
   setViewOnly(!viewOnly);
-  log(viewOnly ? 'Doar scanare: statusul NU se schimbă.' : 'Scanarea schimbă statusul.');
-  if (viewOnly) send($('codManual').value);
+  log(viewOnly ? 'Scanează codul sau scrie numărul și apasă din nou.' : 'Scanarea schimbă statusul.');
 };
 $('codManual').onkeydown = e => { if (e.key === 'Enter') { unlockAudio(); send(e.target.value); } };
 </script>
