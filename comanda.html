@@ -26,6 +26,8 @@ a{color:#64b5ff}
 <h2 id="titlu">Comandă nouă</h2>
 <label>Telefon</label><input id="telefon" type="tel" inputmode="tel" placeholder="69123456">
 <label>AWB</label><input id="awb" autocapitalize="characters">
+<button id="scan" type="button">📷 Scanează AWB</button>
+<video id="video" playsinline muted hidden style="width:100%;margin-top:6px;border-radius:8px"></video>
 <label>Client</label><input id="client">
 <label>Adresa de livrare</label><textarea id="adresa" rows="2"></textarea>
 <label>Produse (denumire · cant. · preț)</label>
@@ -39,6 +41,7 @@ a{color:#64b5ff}
 <p id="msg" role="status">Se încarcă lista de produse...</p>
 <button id="save" type="button">Salvează comanda</button>
 
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const rand = new URLSearchParams(location.search).get('rand');
@@ -89,6 +92,50 @@ function produse() {
 function options(el, list) { el.replaceChildren(...list.map(v => new Option(v, v))); }
 
 $('add').onclick = () => addProdus();
+
+let stream = null, starting = false;
+function stopScan() {
+  stream?.getTracks().forEach(t => t.stop());
+  stream = null;
+  $('video').hidden = true;
+  $('scan').textContent = '📷 Scanează AWB';
+}
+$('scan').onclick = async () => {
+  if (stream) return stopScan();
+  if (starting) return;
+  starting = true;
+  const video = $('video'), canvas = document.createElement('canvas');
+  const ctx = canvas.getContext('2d', { willReadFrequently: true });
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' } } });
+    video.srcObject = stream;
+    video.hidden = false;
+    await video.play();
+    $('scan').textContent = 'Oprește camera';
+    const tick = () => {
+      if (!stream) return;
+      if (video.readyState === video.HAVE_ENOUGH_DATA) {
+        canvas.width = video.videoWidth;
+        canvas.height = video.videoHeight;
+        ctx.drawImage(video, 0, 0);
+        const qr = window.jsQR?.(ctx.getImageData(0, 0, canvas.width, canvas.height).data, canvas.width, canvas.height);
+        if (qr?.data) {
+          const up = qr.data.trim().toUpperCase();
+          $('awb').value = (up.match(/JOC[A-Z0-9]{4,20}/) || [up])[0];
+          navigator.vibrate?.(200);
+          show('AWB scanat: ' + $('awb').value, 'ok');
+          return stopScan();
+        }
+      }
+      requestAnimationFrame(tick);
+    };
+    tick();
+  } catch (e) {
+    stopScan();
+    show('Camera nu pornește: ' + e.name, 'bad');
+  }
+  starting = false;
+};
 
 $('telefon').onchange = async () => {
   $('telefon').value = tel8($('telefon').value);

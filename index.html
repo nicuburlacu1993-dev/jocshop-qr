@@ -9,6 +9,7 @@
 <link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <style>
+  #order table td a { display: inline; margin: 0; padding: 0; background: none; color: #64b5ff; font-weight: 400; text-align: left; text-decoration: underline; }
   :root { color-scheme: dark; }
   body { font-family: system-ui, Arial, sans-serif; margin: 14px; background: #111; color: #f5f5f5; }
   .card { max-width: 480px; margin: 0 auto; background: #1c1c1e; padding: 16px; border-radius: 12px; }
@@ -39,6 +40,7 @@
 <div class="card">
   <h2>Scaner QR AWB — JocShop CRM</h2>
   <a href="comanda.html" style="display:block;padding:12px;border-radius:8px;background:#248a3d;color:#fff;text-align:center;text-decoration:none;font-weight:600">➕ Comandă nouă</a>
+  <a href="produs.html" style="display:block;margin-top:8px;padding:12px;border-radius:8px;background:#3a3a3c;color:#fff;text-align:center;text-decoration:none;font-weight:600">📦 Produs nou</a>
 
   <label for="statusSelect">Status nou la scanare:</label>
   <select id="statusSelect">
@@ -115,6 +117,16 @@ function beep(freq, start, length) {
   o.start(audio.currentTime + start);
   o.stop(audio.currentTime + start + length);
 }
+let linkuri = null;
+function getLinkuri() {
+  linkuri = linkuri || fetch($('urlInput').value.trim(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ actiune: 'liste', token: $('tokenInput').value.trim() }) })
+    .then(r => r.json())
+    .then(j => Object.fromEntries(j.produse.map(p => [p.nume, p.link])))
+    .catch(() => { linkuri = null; return {}; });
+  return linkuri;
+}
+
 function showOrder(c) {
   selected = c || null;
   const box = $('order');
@@ -126,7 +138,7 @@ function showOrder(c) {
     d.textContent = lines.filter(Boolean).join('\n');
     box.appendChild(d);
   };
-  text([`Comanda #${c.nr}`, c.status && `Status: ${c.status}`, c.client, `Adresa: ${c.adresa}`, `Telefon: ${c.telefon}`]);
+  text([`Comanda #${c.nr}`, c.data && `Data: ${c.data}`, c.status && `Status: ${c.status}`, c.client, `Adresa: ${c.adresa}`, `Telefon: ${c.telefon}`]);
   const table = document.createElement('table');
   const row = (name, qty, tag) => {
     const tr = table.insertRow();
@@ -137,12 +149,21 @@ function showOrder(c) {
     });
   };
   row('Produs', 'Cant.', 'th');
-  c.produse.forEach(p => {
+  c.produse.flatMap(p => p.split(';')).map(p => p.trim().replace(/ \(x(\d+)\)$/, ' × $1')).filter(Boolean).forEach(p => {
     const i = p.lastIndexOf(' × ');
     if (i < 0) row(p, '');
     else row(p.slice(0, i), p.slice(i + 3));
   });
   box.appendChild(table);
+  getLinkuri().then(map => [...table.rows].slice(1).forEach(tr => {
+    const cell = tr.cells[0], url = map[cell.textContent.trim()];
+    if (!/^https?:\/\//.test(url)) return;
+    const a = document.createElement('a');
+    a.href = url;
+    a.target = '_blank';
+    a.textContent = cell.textContent;
+    cell.replaceChildren(a);
+  }));
   text([`Plată: ${c.plata}`, `Total: ${c.total} MDL`, c.observatii && `Observații: ${c.observatii}`]);
   const link = (text, href, cls) => {
     const a = document.createElement('a');
@@ -152,13 +173,6 @@ function showOrder(c) {
   if (c.telefon) link('📞 Sună clientul', 'tel:+373' + c.telefon);
   const m = (c.link || '').match(/range=A(\d+)/);
   if (m) { link('✏️ Editează comanda', 'comanda.html?rand=' + m[1], 'sheet'); box.lastChild.target = ''; }
-  if (m && c.telefon) {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.textContent = '✔ Schimbă statusul';
-    b.onclick = () => schimbaStatus(m[1], c.telefon);
-    box.appendChild(b);
-  }
   if (c.link) link('Deschide rândul în tabel', c.link, 'sheet');
 }
 
@@ -175,6 +189,7 @@ async function schimbaStatus(rand, telefon) {
       body: JSON.stringify({ actiune: 'status', rand, telefon, status, token: $('tokenInput').value.trim() }) });
     const j = await r.json();
     log(j.mesaj, j.ok ? 'ok' : 'bad');
+    if (j.ok && selected) showOrder({ ...selected, status });
   } catch (e) {
     log('Nu am primit confirmare. Verifică în tabel.', 'bad');
   }
@@ -202,7 +217,7 @@ async function cauta(raw) {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'secondary';
-        b.textContent = `${c.data} · ${c.status} · ${c.total} MDL`;
+        b.textContent = `📅 ${c.data} · #${c.nr || '—'} · ${c.status} · ${c.total} MDL`;
         b.onclick = () => { showOrder(c); };
         $('log').appendChild(b);
       });
@@ -215,6 +230,7 @@ async function cauta(raw) {
 
 async function send(raw) {
   if (!/[a-z\/]/i.test(raw) && String(raw).replace(/\D/g, '').length >= 8) return cauta(raw);
+  if (viewOnly) return cauta(raw);
   const up = String(raw || '').trim().toUpperCase();
   const cod = (up.match(/JOC[A-Z0-9]{4,20}/) || [up.replace(/-\d+\/\d+$/, '')])[0];
   if (!cod || busy) return;
@@ -290,6 +306,7 @@ $('btnStop').onclick = () => {
   torchOn = false;
   $('btnBlit').className = 'secondary';
   video.style.display = 'none';
+  setViewOnly(true);
   log('Cameră oprită.');
 };
 
@@ -307,13 +324,17 @@ $('btnBlit').onclick = async () => {
 };
 
 $('btnTrimite').onclick = () => {
-  setViewOnly(false);
+  if (busy) return;
   const q = $('codManual').value.trim();
-  if (q) return send(q);
-  if (!selected) return log('Caută sau scanează o comandă. Dacă sunt mai multe, alege una.', 'bad');
+  const odata = v => { setViewOnly(false); send(v); setViewOnly(true); };
+  if (q) return odata(q);
+  if (!selected) {
+    setViewOnly(false);
+    return log(`Mod actualizare: fiecare scanare schimbă statusul în „${$('statusSelect').value}”.`);
+  }
   const m = (selected.link || '').match(/range=A(\d+)/);
   if (m && selected.telefon) schimbaStatus(m[1], selected.telefon);
-  else send(selected.nr);
+  else odata(selected.nr);
 };
 function setViewOnly(on) {
   viewOnly = on;
@@ -330,10 +351,12 @@ $('btnView').onclick = () => {
     setViewOnly(true);
     return cauta(q);
   }
-  setViewOnly(!viewOnly);
-  log(viewOnly ? 'Scanează codul sau scrie numărul și apasă din nou.' : 'Scanarea schimbă statusul.');
+  setViewOnly(true);
+  showOrder(null);
+  log('Mod căutare: statusul nu se schimbă.');
 };
 $('codManual').onkeydown = e => { if (e.key === 'Enter') { unlockAudio(); send(e.target.value); } };
+setViewOnly(true);
 </script>
 </body>
 </html>

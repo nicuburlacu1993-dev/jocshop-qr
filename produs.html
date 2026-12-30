@@ -1,0 +1,127 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Produs nou — JocShop</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:dark}
+body{font:16px system-ui,sans-serif;margin:0 auto;max-width:480px;padding:14px;background:#111;color:#f5f5f5}
+label{display:block;margin-top:10px;font-size:13px;color:#d1d1d6}
+input,textarea,button{box-sizing:border-box;width:100%;margin-top:4px;padding:12px;border:1px solid #3a3a3c;border-radius:8px;background:#2c2c2e;color:#fff;font:inherit}
+input[type=checkbox]{width:auto;margin-right:8px}
+button{background:#0a84ff;border:0;font-weight:600;margin-top:10px}
+a{color:#64b5ff}
+#msg{padding:12px;border-radius:8px;background:#2c2c2e}
+#msg.ok{background:#1c5c33}#msg.bad{background:#7a241c}
+</style>
+</head>
+<body>
+<a href="index.html">← Scaner</a>
+<h2>Produs nou</h2>
+<label>Link produs</label><input id="url" type="url" placeholder="https://...">
+<button id="read" type="button">Preia datele din link</button>
+<label>SKU</label><input id="sku">
+<label>Denumire</label><textarea id="nume" rows="3"></textarea>
+<label>Preț de achiziție (MDL)</label><input id="pret" inputmode="decimal">
+<label><input id="minus" type="checkbox">Scade 20% din prețul introdus</label>
+<p id="msg" role="status">Lipește linkul produsului.</p>
+<div id="exista" hidden style="margin-bottom:10px;padding:12px;border:2px solid #ffd60a;border-radius:8px;white-space:pre-line"></div>
+<button id="save" type="button">Adaugă în Produse</button>
+<button id="copy" type="button" style="background:#3a3a3c;margin-top:28px">Copiază butonul-marcaj</button>
+<script>
+const $ = id => document.getElementById(id);
+let busy = false;
+function show(t, c) { $('msg').textContent = t; $('msg').className = c || ''; }
+const load = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const pret = () => Math.round(Number($('pret').value.replace(',', '.')) * ($('minus').checked ? 80 : 100)) / 100;
+const info = () => { if (pret() > 0) show(`Se va salva: ${pret()} MDL`); };
+$('pret').oninput = $('minus').onchange = info;
+$('url').onchange = () => { ['sku', 'nume'].forEach(k => $(k).value = ''); afiseaza(null); };
+
+function afiseaza(p) {
+  const box = $('exista');
+  box.hidden = !p;
+  if (!p) return;
+  box.textContent = `Există deja (rândul ${p.rand}):\n${p.nume}\nSKU: ${p.sku}\nPreț: ${p.pret} MDL\n`;
+  if (/^https?:\/\//.test(p.link)) {
+    const a = document.createElement('a');
+    a.href = p.link;
+    a.target = '_blank';
+    a.textContent = 'Deschide la furnizor';
+    box.appendChild(a);
+  }
+}
+
+async function api(data) {
+  const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
+  if (!url || !token) return show('Completează URL și Token în pagina Scaner.', 'bad');
+  if (busy) return;
+  busy = true;
+  show('Se lucrează...');
+  let j;
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...data, token }) });
+    j = await r.json();
+    if (!j.ok) show(j.mesaj, 'bad');
+    afiseaza(j.existent);
+  } catch (e) {
+    show('Fără răspuns. Verifică în tabel înainte de a repeta.', 'bad');
+  }
+  busy = false;
+  return j?.ok ? j : null;
+}
+
+$('read').onclick = async () => {
+  const j = await api({ actiune: 'produs_citeste', url: $('url').value.trim() });
+  if (!j) return;
+  $('sku').value = j.sku;
+  $('nume').value = j.nume;
+  show(j.sku && j.nume ? 'Verifică SKU și denumirea, apoi scrie prețul.' : 'Nu am găsit tot. Completează manual.', j.sku && j.nume ? 'ok' : 'bad');
+};
+
+$('save').onclick = async () => {
+  const j = await api({ actiune: 'produs_salveaza', url: $('url').value.trim(), sku: $('sku').value, nume: $('nume').value, pret: pret() });
+  if (!j) return;
+  show(j.mesaj, 'ok');
+  ['url', 'sku', 'nume', 'pret'].forEach(k => $(k).value = '');
+};
+
+function marcaj(dest) {
+  const q = s => document.querySelector(s);
+  const text = document.body.innerText;
+  const nume = q('h1')?.innerText.trim() || '';
+  const sku = q('.summary .sku, .product_meta .sku')?.textContent.trim() ||
+    (text.match(/(?:SKU|Articol)\s*:?\s*((?:RI-)?[A-Z0-9][A-Z0-9\/_-]{2,})/) || [])[1] || '';
+  const p = q('.summary .price, p.price');
+  let pret = '';
+  if (p && /angro/i.test(p.parentElement.textContent)) {
+    const m = (p.querySelector('ins') || p).textContent.match(/\d[\d.\s]*,\d{2}|\d+(\.\d+)?/);
+    if (m) pret = m[0].replace(/[.\s](?=\d{3})/g, '').replace(',', '.');
+  }
+  location.href = dest + '#' + new URLSearchParams({ url: location.href.split(/[?#]/)[0], sku, nume, pret });
+}
+$('copy').onclick = async () => {
+  const cod = 'javascript:' + encodeURIComponent(`(${marcaj})(${JSON.stringify(location.href.split(/[?#]/)[0])})`);
+  try {
+    await navigator.clipboard.writeText(cod);
+    show('Copiat. Lipește-l în adresa unui marcaj.', 'ok');
+  } catch (e) {
+    show('Nu am putut copia.', 'bad');
+  }
+};
+
+async function primeste() {
+  const d = new URLSearchParams(location.hash.slice(1));
+  if (!d.get('url')) return;
+  ['url', 'sku', 'nume', 'pret'].forEach(k => $(k).value = d.get(k) || '');
+  history.replaceState(null, '', location.pathname);
+  const j = await api({ actiune: 'produs_citeste', url: $('url').value });
+  if (j) show('Date preluate. Verifică SKU și prețul, apoi salvează.', 'ok');
+}
+primeste();
+window.onhashchange = primeste;
+</script>
+</body>
+</html>
