@@ -18,6 +18,7 @@
   .row { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
   video { display: none; width: 100%; height: 45vh; object-fit: cover; margin-top: 10px; border-radius: 10px; background: #000; }
   canvas { display: none; }
+  .two { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #log { margin-top: 10px; padding: 12px; border-radius: 8px; background: #2c2c2e; word-break: break-word; }
   #log.ok { background: #1c5c33; }
   #log.bad { background: #7a241c; }
@@ -44,9 +45,11 @@
 
   <label for="codManual">AWB:</label>
   <input id="codManual" placeholder="ex. JOC24518521226-1/1">
-  <button id="btnTrimite" type="button">Actualizează statusul</button>
+  <div class="two">
+    <button id="btnTrimite" type="button" aria-pressed="true">Actualizează statusul</button>
+    <button id="btnView" class="secondary" type="button" aria-pressed="false">Doar scanare</button>
+  </div>
   <div id="log">Pregătit.</div>
-  <div id="order"></div>
 
   <div class="row">
     <button id="btnStart" type="button">Pornește</button>
@@ -55,6 +58,7 @@
   </div>
   <video id="video" playsinline muted></video>
   <canvas id="canvas"></canvas>
+  <div id="order"></div>
 
   <div class="settings">
     <label for="urlInput">URL Web App (/exec):</label>
@@ -69,7 +73,7 @@ const $ = id => document.getElementById(id);
 const video = $('video'), canvas = $('canvas');
 const ctx = canvas.getContext('2d', { willReadFrequently: true });
 let stream = null, starting = false, torchOn = false, busy = false;
-let lastCode = '', lastSeen = 0, audio = null;
+let lastCode = '', lastSeen = 0, audio = null, viewOnly = false;
 
 const save = (k, v) => { try { localStorage.setItem(k, v); } catch (e) {} };
 const load = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
@@ -132,7 +136,7 @@ async function send(raw) {
 
   const url = $('urlInput').value.trim();
   const token = $('tokenInput').value.trim();
-  const status = $('statusSelect').value;
+  const status = viewOnly ? 'VIZUALIZARE' : $('statusSelect').value;
   if (!url.startsWith('https://') || !token) {
     signalError();
     return log('Completează URL și Token jos în pagină.', 'bad');
@@ -142,7 +146,7 @@ async function send(raw) {
 
   busy = true;
   showOrder(null);
-  log(`Se trimite ${cod} → ${status}...`);
+  log(viewOnly ? `Caut ${cod}...` : `Se trimite ${cod} → ${status}...`);
   try {
     const r = await fetch(url, {
       method: 'POST',
@@ -217,7 +221,24 @@ $('btnBlit').onclick = async () => {
   }
 };
 
-$('btnTrimite').onclick = () => send($('codManual').value);
+$('btnTrimite').onclick = () => {
+  setViewOnly(false);
+  send($('codManual').value);
+};
+function setViewOnly(on) {
+  viewOnly = on;
+  lastCode = '';
+  $('btnView').className = on ? 'on' : 'secondary';
+  $('btnView').setAttribute('aria-pressed', on);
+  $('btnTrimite').className = on ? 'secondary' : '';
+  $('btnTrimite').setAttribute('aria-pressed', !on);
+}
+$('btnView').onclick = () => {
+  if (busy) return;
+  setViewOnly(!viewOnly);
+  log(viewOnly ? 'Doar scanare: statusul NU se schimbă.' : 'Scanarea schimbă statusul.');
+  if (viewOnly) send($('codManual').value);
+};
 $('codManual').onkeydown = e => { if (e.key === 'Enter') { unlockAudio(); send(e.target.value); } };
 </script>
 </body>
