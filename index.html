@@ -4,6 +4,9 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>JocShop CRM — Scaner QR</title>
+<link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#111111">
+<link rel="apple-touch-icon" href="icon-192.png">
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <style>
   :root { color-scheme: dark; }
@@ -26,6 +29,10 @@
   #order { display: none; margin-top: 10px; padding: 12px; border-radius: 8px; border: 1px solid #3a3a3c; white-space: pre-line; line-height: 1.5; }
   #order a { display: block; margin-top: 8px; padding: 12px; border-radius: 8px; background: #248a3d; color: #fff; text-align: center; text-decoration: none; font-weight: 600; }
   #order a.sheet { background: #3a3a3c; }
+  #order table { width: 100%; border-collapse: collapse; margin: 8px 0; white-space: normal; }
+  #order th, #order td { border: 1px solid #48484a; padding: 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  #order th { background: #2c2c2e; }
+  #order td:last-child, #order th:last-child { text-align: center; width: 52px; }
 </style>
 </head>
 <body>
@@ -112,11 +119,29 @@ function showOrder(c) {
   box.textContent = '';
   box.style.display = c ? 'block' : 'none';
   if (!c) return;
-  box.textContent = [
-    `Comanda #${c.nr}`, c.client, `Adresa: ${c.adresa}`, `Telefon: ${c.telefon}`,
-    'Produse:', ...c.produse.map(x => '• ' + x),
-    `Plată: ${c.plata}`, `Total: ${c.total} MDL`, c.observatii && `Observații: ${c.observatii}`
-  ].filter(Boolean).join('\n');
+  const text = lines => {
+    const d = document.createElement('div');
+    d.textContent = lines.filter(Boolean).join('\n');
+    box.appendChild(d);
+  };
+  text([`Comanda #${c.nr}`, c.client, `Adresa: ${c.adresa}`, `Telefon: ${c.telefon}`]);
+  const table = document.createElement('table');
+  const row = (name, qty, tag) => {
+    const tr = table.insertRow();
+    [name, qty].forEach(v => {
+      const cell = document.createElement(tag || 'td');
+      cell.textContent = v;
+      tr.appendChild(cell);
+    });
+  };
+  row('Produs', 'Cant.', 'th');
+  c.produse.forEach(p => {
+    const i = p.lastIndexOf(' × ');
+    if (i < 0) row(p, '');
+    else row(p.slice(0, i), p.slice(i + 3));
+  });
+  box.appendChild(table);
+  text([`Plată: ${c.plata}`, `Total: ${c.total} MDL`, c.observatii && `Observații: ${c.observatii}`]);
   const link = (text, href, cls) => {
     const a = document.createElement('a');
     a.textContent = text; a.href = href; a.className = cls || ''; a.target = '_blank';
