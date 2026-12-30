@@ -38,6 +38,7 @@
 <body>
 <div class="card">
   <h2>Scaner QR AWB — JocShop CRM</h2>
+  <a href="comanda.html" style="display:block;padding:12px;border-radius:8px;background:#248a3d;color:#fff;text-align:center;text-decoration:none;font-weight:600">➕ Comandă nouă</a>
 
   <label for="statusSelect">Status nou la scanare:</label>
   <select id="statusSelect">
@@ -50,7 +51,7 @@
     <option>Anulată</option>
   </select>
 
-  <label for="codManual">AWB:</label>
+  <label for="codManual">AWB sau telefon:</label>
   <input id="codManual" placeholder="ex. JOC24518521226-1/1">
   <div class="two">
     <button id="btnTrimite" type="button" aria-pressed="true">Actualizează statusul</button>
@@ -148,13 +149,69 @@ function showOrder(c) {
     box.appendChild(a);
   };
   if (c.telefon) link('📞 Sună clientul', 'tel:+373' + c.telefon);
+  const m = (c.link || '').match(/range=A(\d+)/);
+  if (m) { link('✏️ Editează comanda', 'comanda.html?rand=' + m[1], 'sheet'); box.lastChild.target = ''; }
+  if (m && c.telefon) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.textContent = '✔ Schimbă statusul';
+    b.onclick = () => schimbaStatus(m[1], c.telefon);
+    box.appendChild(b);
+  }
   if (c.link) link('Deschide rândul în tabel', c.link, 'sheet');
 }
 
 function signalScan() { beep(2000, 0, 0.25); navigator.vibrate?.([300, 100, 300]); }
 function signalError() { beep(300, 0, 0.3); beep(300, 0.4, 0.3); navigator.vibrate?.([600, 150, 600]); }
 
+async function schimbaStatus(rand, telefon) {
+  const status = $('statusSelect').value;
+  if (busy || !confirm(`Schimbi statusul în „${status}”? Clientul poate primi SMS.`)) return;
+  busy = true;
+  log('Se trimite...');
+  try {
+    const r = await fetch($('urlInput').value.trim(), { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ actiune: 'status', rand, telefon, status, token: $('tokenInput').value.trim() }) });
+    const j = await r.json();
+    log(j.mesaj, j.ok ? 'ok' : 'bad');
+  } catch (e) {
+    log('Nu am primit confirmare. Verifică în tabel.', 'bad');
+  }
+  busy = false;
+}
+
+async function cauta(raw) {
+  const url = $('urlInput').value.trim(), token = $('tokenInput').value.trim();
+  if (busy) return;
+  if (!url || !token) return log('Completează URL și Token jos în pagină.', 'bad');
+  busy = true;
+  showOrder(null);
+  log('Caut după telefon...');
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({ actiune: 'cauta', telefon: raw, token }) });
+    const j = await r.json();
+    if (!j.ok) log(j.mesaj, 'bad');
+    else {
+      log(`Comenzi găsite: ${j.comenzi.length}. Statusul nu s-a schimbat.`, 'ok');
+      showOrder(j.comenzi[0]);
+      if (j.comenzi.length > 1) j.comenzi.forEach(c => {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'secondary';
+        b.textContent = `${c.data} · ${c.status} · ${c.total} MDL`;
+        b.onclick = () => { showOrder(c); };
+        $('log').appendChild(b);
+      });
+    }
+  } catch (e) {
+    log('Nu am primit răspuns de la script.', 'bad');
+  }
+  busy = false;
+}
+
 async function send(raw) {
+  if (!/[a-z\/]/i.test(raw) && String(raw).replace(/\D/g, '').length >= 8) return cauta(raw);
   const up = String(raw || '').trim().toUpperCase();
   const cod = (up.match(/JOC[A-Z0-9]{4,20}/) || [up.replace(/-\d+\/\d+$/, '')])[0];
   if (!cod || busy) return;

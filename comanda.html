@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Comandă nouă — JocShop</title>
+<link rel="manifest" href="manifest.json">
+<style>
+:root{color-scheme:dark}
+body{font:16px system-ui,sans-serif;margin:0 auto;max-width:480px;padding:14px;background:#111;color:#f5f5f5}
+h2{margin:8px 0}label{display:block;margin-top:10px;font-size:13px;color:#d1d1d6}
+input,select,textarea,button{box-sizing:border-box;width:100%;margin-top:4px;padding:12px;border:1px solid #3a3a3c;border-radius:8px;background:#2c2c2e;color:#fff;font:inherit}
+button{background:#0a84ff;border:0;font-weight:600}
+a{color:#64b5ff}
+.prod{display:grid;grid-template-columns:1fr 64px 84px;gap:6px}
+#msg{padding:12px;border-radius:8px;background:#2c2c2e}
+#msg.ok{background:#1c5c33}#msg.bad{background:#7a241c}
+.prod .nume{grid-column:1/-1}
+.pick{grid-column:1/-1;max-height:260px;overflow:auto}
+.pick button{background:#2c2c2e;text-align:left;font-weight:400;border-bottom:1px solid #48484a;border-radius:0;margin:0}
+.prod{grid-template-columns:1fr 1fr;margin-top:12px}
+</style>
+</head>
+<body>
+<a href="index.html">← Scaner</a>
+<h2 id="titlu">Comandă nouă</h2>
+<label>Telefon</label><input id="telefon" type="tel" inputmode="tel" placeholder="69123456">
+<label>AWB</label><input id="awb" autocapitalize="characters">
+<label>Client</label><input id="client">
+<label>Adresa de livrare</label><textarea id="adresa" rows="2"></textarea>
+<label>Produse (denumire · cant. · preț)</label>
+<div id="produse"></div>
+<button id="add" type="button">+ Produs</button>
+<label>Transport</label><input id="transport" type="number" inputmode="decimal" value="0">
+<label>Total de încasat de la client (MDL)</label><input id="total" type="number" inputmode="decimal">
+<label>Metoda de plată</label><select id="plata"></select>
+<label>Sursa clientului</label><select id="sursa"></select>
+<label>Observații</label><textarea id="obs" rows="2"></textarea>
+<p id="msg" role="status">Se încarcă lista de produse...</p>
+<button id="save" type="button">Salvează comanda</button>
+
+<script>
+const $ = id => document.getElementById(id);
+const rand = new URLSearchParams(location.search).get('rand');
+const tel8 = t => { const d = String(t).replace(/\D/g, '').replace(/^(00373|373)(?=\d{8})/, ''); return d.length === 9 && d[0] === '0' ? d.slice(1) : d; };
+let ver = '', preturi = {}, id = Date.now() + '-' + Math.random(), busy = false;
+
+function show(t, c) { $('msg').textContent = t; $('msg').className = c || ''; }
+const load = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+
+async function api(data) {
+  const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
+  if (!url || !token) throw new Error('Completează URL și Token în pagina Scaner.');
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ ...data, token }) });
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.mesaj);
+  return j;
+}
+
+function addProdus(x) {
+  const d = document.createElement('div');
+  d.className = 'prod';
+  d.innerHTML = '<input class="nume" placeholder="Alege produsul ▾" aria-label="Produs" autocomplete="off"><input type="number" min="1" value="1" aria-label="Cantitate"><input type="number" inputmode="decimal" placeholder="Preț" aria-label="Preț"><div class="pick" hidden></div><button type="button" class="del">✕ Elimină</button>';
+  const [nume, , pret, pick] = d.children;
+  const simplu = t => t.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const lista = () => {
+    const q = simplu(nume.value).split(/\s+/);
+    pick.replaceChildren(...Object.keys(preturi).filter(n => q.every(w => simplu(n).includes(w))).map(n => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.textContent = n;
+      b.onclick = () => { nume.value = n; pret.value = preturi[n]; pick.hidden = true; };
+      return b;
+    }));
+    pick.hidden = false;
+  };
+  nume.onfocus = nume.oninput = lista;
+  nume.onblur = () => setTimeout(() => pick.hidden = true, 300);
+  d.querySelector('.del').onclick = () => d.remove();
+  if (x && x.nume) { nume.value = x.nume; d.querySelectorAll('input')[1].value = x.cant; pret.value = x.pret || ''; }
+  $('produse').appendChild(d);
+}
+function produse() {
+  return [...$('produse').children].map(d => {
+    const [n, c, p] = d.querySelectorAll('input');
+    return { nume: n.value.trim(), cant: Number(c.value) || 1, pret: Number(p.value) || 0 };
+  }).filter(x => x.nume);
+}
+function options(el, list) { el.replaceChildren(...list.map(v => new Option(v, v))); }
+
+$('add').onclick = () => addProdus();
+
+$('telefon').onchange = async () => {
+  $('telefon').value = tel8($('telefon').value);
+  if (rand) return;
+  try {
+    const j = await api({ actiune: 'client', telefon: $('telefon').value });
+    if (!j.client) return;
+    if (!$('client').value) $('client').value = j.client;
+    if (!$('adresa').value) $('adresa').value = j.adresa;
+    show('Client existent: ' + j.comenzi + ' comenzi anterioare.', 'ok');
+  } catch (e) { show(e.message, 'bad'); }
+};
+
+$('save').onclick = async () => {
+  if (busy) return;
+  const c = { telefon: tel8($('telefon').value), awb: $('awb').value.trim(), client: $('client').value.trim(), adresa: $('adresa').value.trim(),
+    produse: produse(), transport: Number($('transport').value) || 0, total: Number($('total').value) || 0,
+    plata: $('plata').value, sursa: $('sursa').value, obs: $('obs').value.trim() };
+  if (!c.client || c.telefon.length !== 8 || !c.produse.length || (!rand && c.total <= 0)) return show('Completează telefonul, clientul, un produs și totalul.', 'bad');
+  busy = true; $('save').disabled = true;
+  show('Se salvează...');
+  try {
+    const j = await api(rand ? { actiune: 'editeaza', rand, ver, comanda: c } : { actiune: 'comanda', id, comanda: c });
+    show(j.mesaj, 'ok');
+    if (rand) { ver = j.ver; busy = false; $('save').disabled = false; return; }
+    id = Date.now() + '-' + Math.random();
+    ['awb', 'telefon', 'client', 'adresa', 'total', 'obs'].forEach(k => $(k).value = '');
+    $('transport').value = 0;
+    $('produse').replaceChildren(); addProdus();
+  } catch (e) { show(e.message + ' Verifică în tabel înainte de a repeta.', 'bad'); }
+  busy = false; $('save').disabled = false;
+};
+
+if (rand) { $('titlu').textContent = 'Editează comanda'; $('save').textContent = 'Salvează modificările'; $('save').disabled = true; }
+else addProdus();
+api({ actiune: 'liste' }).then(async j => {
+  j.produse.forEach(p => preturi[p.nume] = p.pret);
+  options($('plata'), j.plata);
+  options($('sursa'), j.sursa);
+  if (rand) {
+    const r = await api({ actiune: 'citeste', rand });
+    const c = r.comanda;
+    ver = r.ver;
+    ['plata', 'sursa'].forEach(k => {
+      if (![...$(k).options].some(o => o.value === c[k])) $(k).add(new Option(c[k], c[k]));
+    });
+    ['telefon', 'awb', 'client', 'adresa', 'plata', 'sursa', 'obs', 'transport', 'total'].forEach(k => $(k).value = c[k]);
+    c.produse.forEach(addProdus);
+    $('save').disabled = false;
+  }
+  show('Gata.');
+}).catch(e => show(e.message, 'bad'));
+</script>
+</body>
+</html>
