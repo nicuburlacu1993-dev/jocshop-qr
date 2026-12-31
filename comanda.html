@@ -3,26 +3,25 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#111111">
 <title>Comandă nouă — JocShop</title>
 <link rel="manifest" href="manifest.json">
 <style>
 :root{color-scheme:dark}
 body{font:16px system-ui,sans-serif;margin:0 auto;max-width:480px;padding:14px;background:#111;color:#f5f5f5}
-h2{margin:8px 0}label{display:block;margin-top:10px;font-size:13px;color:#d1d1d6}
+h2{margin:8px 0;font-size:20px}label{display:block;margin-top:10px;font-size:13px;color:#d1d1d6}
 input,select,textarea,button{box-sizing:border-box;width:100%;margin-top:4px;padding:12px;border:1px solid #3a3a3c;border-radius:8px;background:#2c2c2e;color:#fff;font:inherit}
 button{background:#0a84ff;border:0;font-weight:600}
 a{color:#64b5ff}
-.prod{display:grid;grid-template-columns:1fr 64px 84px;gap:6px}
 #msg{padding:12px;border-radius:8px;background:#2c2c2e}
 #msg.ok{background:#1c5c33}#msg.bad{background:#7a241c}
+.prod{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
 .prod .nume{grid-column:1/-1}
 .pick{grid-column:1/-1;max-height:260px;overflow:auto}
 .pick button{background:#2c2c2e;text-align:left;font-weight:400;border-bottom:1px solid #48484a;border-radius:0;margin:0}
-.prod{grid-template-columns:1fr 1fr;margin-top:12px}
 .awb{display:grid;grid-template-columns:2fr 1fr;gap:6px}
 .awb button{margin-top:4px;padding-left:4px;padding-right:4px}
 .card{background:#1c1c1e;padding:16px;border-radius:12px}
-h2{font-size:20px}
 .nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .nav a{padding:12px 4px;border-radius:8px;background:#3a3a3c;color:#fff;text-align:center;text-decoration:none;font-weight:600}
 .nav a:last-child{background:#248a3d}
@@ -32,13 +31,13 @@ h2{font-size:20px}
 <div class="card">
 <div class="nav"><a href="index.html">← Scaner</a><a href="produs.html">📦 Produs nou</a></div>
 <h2 id="titlu">Comandă nouă</h2>
-<label>Telefon</label><input id="telefon" type="tel" inputmode="tel" placeholder="69123456">
+<label>Telefon (obligatoriu — 8 cifre)</label><input id="telefon" type="tel" inputmode="tel" placeholder="69123456">
 <label>AWB</label>
 <div class="awb"><input id="awb" autocapitalize="characters"><button id="scan" type="button">📷 Scanează</button></div>
 <video id="video" playsinline muted hidden style="width:100%;margin-top:6px;border-radius:8px"></video>
-<label>Client</label><input id="client">
-<label>Adresa de livrare</label><textarea id="adresa" rows="2"></textarea>
-<label>Produse (denumire · cant. · preț)</label>
+<label>Client (opțional)</label><input id="client">
+<label>Adresa de livrare (opțional)</label><textarea id="adresa" rows="2"></textarea>
+<label>Produse (opțional · denumire · cant. · preț)</label>
 <div id="produse"></div>
 <button id="add" type="button">+ Produs</button>
 <label>Transport</label><input id="transport" type="number" inputmode="decimal" value="0">
@@ -148,12 +147,12 @@ $('scan').onclick = async () => {
 
 $('telefon').onchange = async () => {
   $('telefon').value = tel8($('telefon').value);
-  if (rand) return;
+  if (rand || $('telefon').value.length !== 8) return;
   try {
     const j = await api({ actiune: 'client', telefon: $('telefon').value });
-    if (!j.client) return;
-    if (!$('client').value) $('client').value = j.client;
-    if (!$('adresa').value) $('adresa').value = j.adresa;
+    if (!j.client && !j.adresa) return;
+    if (!$('client').value && j.client) $('client').value = j.client;
+    if (!$('adresa').value && j.adresa) $('adresa').value = j.adresa;
     show('Client existent: ' + j.comenzi + ' comenzi anterioare.', 'ok');
   } catch (e) { show(e.message, 'bad'); }
 };
@@ -163,7 +162,7 @@ $('save').onclick = async () => {
   const c = { telefon: tel8($('telefon').value), awb: $('awb').value.trim(), client: $('client').value.trim(), adresa: $('adresa').value.trim(),
     produse: produse(), transport: Number($('transport').value) || 0, total: Number($('total').value) || 0,
     plata: $('plata').value, sursa: $('sursa').value, obs: $('obs').value.trim() };
-  if (!c.client || c.telefon.length !== 8 || !c.produse.length || (!rand && c.total <= 0)) return show('Completează telefonul, clientul, un produs și totalul.', 'bad');
+  if (c.telefon.length !== 8) return show('Completează numărul de telefon (8 cifre).', 'bad');
   busy = true; $('save').disabled = true;
   show('Se salvează...');
   try {

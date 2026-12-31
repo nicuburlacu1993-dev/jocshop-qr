@@ -30,10 +30,16 @@
   #order { display: none; margin-top: 10px; padding: 12px; border-radius: 8px; border: 1px solid #3a3a3c; white-space: pre-line; line-height: 1.5; }
   #order a { display: block; margin-top: 8px; padding: 12px; border-radius: 8px; background: #248a3d; color: #fff; text-align: center; text-decoration: none; font-weight: 600; }
   #order a.sheet { background: #3a3a3c; }
+  #order a.inline { display: inline; margin: 0; padding: 0; background: none; color: #64b5ff; font-weight: 500; text-decoration: underline; }
+  #order .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 6px 0 8px; white-space: normal; }
+  #order .maps a { display: block; margin-top: 0; padding: 10px 8px; font-size: 15px; }
+  #order .maps a.waze { background: #33ccff; color: #000; }
+  #order .maps a.gmaps { background: #1a73e8; color: #fff; }
   #order table { width: 100%; border-collapse: collapse; margin: 8px 0; white-space: normal; }
   #order th, #order td { border: 1px solid #48484a; padding: 8px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
   #order th { background: #2c2c2e; }
   #order td:last-child, #order th:last-child { text-align: center; width: 52px; }
+  .hint { font-size: 12px; color: #98989f; margin-top: 8px; line-height: 1.4; }
 </style>
 </head>
 <body>
@@ -77,6 +83,7 @@
     <input id="urlInput" type="url" placeholder="https://script.google.com/macros/s/.../exec">
     <label for="tokenInput">Token (parola de scanare):</label>
     <input id="tokenInput" type="password" placeholder="Obligatoriu">
+    <div class="hint">Pe iPhone: dacă folosești marcajul de produse din Safari, completează URL și Token o dată și aici, direct în Safari (memoria aplicației de pe ecranul principal este separată).</div>
   </div>
 </div>
 
@@ -129,6 +136,17 @@ function getLinkuri() {
   return linkuri;
 }
 
+function curataAdresaHarta(a) {
+  let q = String(a || '')
+    .replace(/["„”]/g, ' ')
+    .replace(/(^|[\s,;.(])(sc|scara|ap|apt|apartament|et|etajul|etaj|подъезд|под|кв|эт)(?:\.\s*|\s+)(?:\d[\dA-Za-zА-Яа-я/-]*|[A-Za-zА-Яа-я](?=[\s,;.)]|$))/gi, '$1 ')
+    .replace(/(?:\s*,\s*)+/g, ', ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
+  if (q && !/moldova/i.test(q)) q += ', Moldova';
+  return q;
+}
+
 function showOrder(c) {
   selected = c || null;
   const box = $('order');
@@ -136,37 +154,65 @@ function showOrder(c) {
   box.style.display = c ? 'block' : 'none';
   if (!c) return;
   const text = lines => {
+    const clean = lines.filter(Boolean);
+    if (!clean.length) return;
     const d = document.createElement('div');
-    d.textContent = lines.filter(Boolean).join('\n');
+    d.textContent = clean.join('\n');
     box.appendChild(d);
   };
-  text([`Comanda #${c.nr}`, c.data && `Data: ${c.data}`, c.status && `Status: ${c.status}`, c.client, `Adresa: ${c.adresa}`, `Telefon: ${c.telefon}`]);
-  const table = document.createElement('table');
-  const row = (name, qty, tag) => {
-    const tr = table.insertRow();
-    [name, qty].forEach(v => {
-      const cell = document.createElement(tag || 'td');
-      cell.textContent = v;
-      tr.appendChild(cell);
+  text([c.nr ? `Comanda #${c.nr}` : 'Comandă (fără nr.)', c.data && `Data: ${c.data}`, c.status && `Status: ${c.status}`, c.client]);
+  if (c.adresa && String(c.adresa).trim()) {
+    const q = encodeURIComponent(curataAdresaHarta(c.adresa));
+    const wazeUrl = 'https://waze.com/ul?q=' + q + '&navigate=yes';
+    const gmapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + q;
+    const addrDiv = document.createElement('div');
+    addrDiv.append('Adresa: ');
+    const addrLink = document.createElement('a');
+    addrLink.className = 'inline';
+    addrLink.href = wazeUrl;
+    addrLink.target = '_blank';
+    addrLink.rel = 'noopener';
+    addrLink.textContent = c.adresa;
+    addrDiv.appendChild(addrLink);
+    box.appendChild(addrDiv);
+    const mapsRow = document.createElement('div');
+    mapsRow.className = 'maps';
+    const w = document.createElement('a');
+    w.className = 'waze'; w.href = wazeUrl; w.target = '_blank'; w.rel = 'noopener'; w.textContent = '🧭 Waze';
+    const g = document.createElement('a');
+    g.className = 'gmaps'; g.href = gmapsUrl; g.target = '_blank'; g.rel = 'noopener'; g.textContent = '📍 Google Hărți';
+    mapsRow.append(w, g);
+    box.appendChild(mapsRow);
+  }
+  if (c.telefon) text([`Telefon: ${c.telefon}`]);
+  if (c.produse && c.produse.length) {
+    const table = document.createElement('table');
+    const row = (name, qty, tag) => {
+      const tr = table.insertRow();
+      [name, qty].forEach(v => {
+        const cell = document.createElement(tag || 'td');
+        cell.textContent = v;
+        tr.appendChild(cell);
+      });
+    };
+    row('Produs', 'Cant.', 'th');
+    c.produse.flatMap(p => p.split(';')).map(p => p.trim().replace(/ \(x(\d+)\)$/, ' × $1')).filter(Boolean).forEach(p => {
+      const i = p.lastIndexOf(' × ');
+      if (i < 0) row(p, '');
+      else row(p.slice(0, i), p.slice(i + 3));
     });
-  };
-  row('Produs', 'Cant.', 'th');
-  c.produse.flatMap(p => p.split(';')).map(p => p.trim().replace(/ \(x(\d+)\)$/, ' × $1')).filter(Boolean).forEach(p => {
-    const i = p.lastIndexOf(' × ');
-    if (i < 0) row(p, '');
-    else row(p.slice(0, i), p.slice(i + 3));
-  });
-  box.appendChild(table);
-  getLinkuri().then(map => [...table.rows].slice(1).forEach(tr => {
-    const cell = tr.cells[0], url = map[cell.textContent.trim()];
-    if (!/^https?:\/\//.test(url)) return;
-    const a = document.createElement('a');
-    a.href = url;
-    a.target = '_blank';
-    a.textContent = cell.textContent;
-    cell.replaceChildren(a);
-  }));
-  text([`Plată: ${c.plata}`, `Total: ${c.total} MDL`, c.observatii && `Observații: ${c.observatii}`]);
+    box.appendChild(table);
+    getLinkuri().then(map => [...table.rows].slice(1).forEach(tr => {
+      const cell = tr.cells[0], url = map[cell.textContent.trim()];
+      if (!/^https?:\/\//.test(url)) return;
+      const a = document.createElement('a');
+      a.href = url;
+      a.target = '_blank';
+      a.textContent = cell.textContent;
+      cell.replaceChildren(a);
+    }));
+  }
+  text([c.plata && `Plată: ${c.plata}`, `Total: ${c.total} MDL`, c.observatii && `Observații: ${c.observatii}`]);
   const link = (text, href, cls) => {
     const a = document.createElement('a');
     a.textContent = text; a.href = href; a.className = cls || ''; a.target = '_blank';
