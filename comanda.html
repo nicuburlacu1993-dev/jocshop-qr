@@ -19,14 +19,22 @@ a{color:#64b5ff}
 .pick{grid-column:1/-1;max-height:260px;overflow:auto}
 .pick button{background:#2c2c2e;text-align:left;font-weight:400;border-bottom:1px solid #48484a;border-radius:0;margin:0}
 .prod{grid-template-columns:1fr 1fr;margin-top:12px}
+.awb{display:grid;grid-template-columns:2fr 1fr;gap:6px}
+.awb button{margin-top:4px;padding-left:4px;padding-right:4px}
+.card{background:#1c1c1e;padding:16px;border-radius:12px}
+h2{font-size:20px}
+.nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nav a{padding:12px 4px;border-radius:8px;background:#3a3a3c;color:#fff;text-align:center;text-decoration:none;font-weight:600}
+.nav a:last-child{background:#248a3d}
 </style>
 </head>
 <body>
-<a href="index.html">← Scaner</a>
+<div class="card">
+<div class="nav"><a href="index.html">← Scaner</a><a href="produs.html">📦 Produs nou</a></div>
 <h2 id="titlu">Comandă nouă</h2>
 <label>Telefon</label><input id="telefon" type="tel" inputmode="tel" placeholder="69123456">
-<label>AWB</label><input id="awb" autocapitalize="characters">
-<button id="scan" type="button">📷 Scanează AWB</button>
+<label>AWB</label>
+<div class="awb"><input id="awb" autocapitalize="characters"><button id="scan" type="button">📷 Scanează</button></div>
 <video id="video" playsinline muted hidden style="width:100%;margin-top:6px;border-radius:8px"></video>
 <label>Client</label><input id="client">
 <label>Adresa de livrare</label><textarea id="adresa" rows="2"></textarea>
@@ -41,6 +49,7 @@ a{color:#64b5ff}
 <p id="msg" role="status">Se încarcă lista de produse...</p>
 <button id="save" type="button">Salvează comanda</button>
 
+</div>
 <script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <script>
 const $ = id => document.getElementById(id);
@@ -98,7 +107,7 @@ function stopScan() {
   stream?.getTracks().forEach(t => t.stop());
   stream = null;
   $('video').hidden = true;
-  $('scan').textContent = '📷 Scanează AWB';
+  $('scan').textContent = '📷 Scanează';
 }
 $('scan').onclick = async () => {
   if (stream) return stopScan();
@@ -111,7 +120,7 @@ $('scan').onclick = async () => {
     video.srcObject = stream;
     video.hidden = false;
     await video.play();
-    $('scan').textContent = 'Oprește camera';
+    $('scan').textContent = 'Oprește';
     const tick = () => {
       if (!stream) return;
       if (video.readyState === video.HAVE_ENOUGH_DATA) {
