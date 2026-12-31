@@ -39,8 +39,10 @@
 <body>
 <div class="card">
   <h2>Scaner QR AWB — JocShop CRM</h2>
-  <a href="comanda.html" style="display:block;padding:12px;border-radius:8px;background:#248a3d;color:#fff;text-align:center;text-decoration:none;font-weight:600">➕ Comandă nouă</a>
-  <a href="produs.html" style="display:block;margin-top:8px;padding:12px;border-radius:8px;background:#3a3a3c;color:#fff;text-align:center;text-decoration:none;font-weight:600">📦 Produs nou</a>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px">
+    <a href="comanda.html" style="padding:12px 4px;border-radius:8px;color:#fff;text-align:center;text-decoration:none;font-weight:600;background:#248a3d">➕ Comandă nouă</a>
+    <a href="produs.html" style="padding:12px 4px;border-radius:8px;color:#fff;text-align:center;text-decoration:none;font-weight:600;background:#3a3a3c">📦 Produs nou</a>
+  </div>
 
   <label for="statusSelect">Status nou la scanare:</label>
   <select id="statusSelect">
@@ -173,6 +175,20 @@ function showOrder(c) {
   if (c.telefon) link('📞 Sună clientul', 'tel:+373' + c.telefon);
   const m = (c.link || '').match(/range=A(\d+)/);
   if (m) { link('✏️ Editează comanda', 'comanda.html?rand=' + m[1], 'sheet'); box.lastChild.target = ''; }
+  const share = document.createElement('button');
+  share.type = 'button';
+  share.className = 'secondary';
+  share.textContent = '📤 Distribuie comanda';
+  share.onclick = async () => {
+    const url = location.href.split(/[?#]/)[0] + '#q=' + encodeURIComponent(c.awb || c.nr || c.telefon);
+    try {
+      if (navigator.share) await navigator.share({ title: 'Comandă JocShop', url });
+      else { await navigator.clipboard.writeText(url); log('Link copiat.', 'ok'); }
+    } catch (e) {
+      if (e.name !== 'AbortError') log(url);
+    }
+  };
+  box.appendChild(share);
   if (c.link) link('Deschide rândul în tabel', c.link, 'sheet');
 }
 
@@ -357,6 +373,21 @@ $('btnView').onclick = () => {
 };
 $('codManual').onkeydown = e => { if (e.key === 'Enter') { unlockAudio(); send(e.target.value); } };
 setViewOnly(true);
+
+// Deschide comanda primită prin link: doar o arată, nu schimbă statusul
+function deschideLink() {
+  const q = new URLSearchParams(location.hash.slice(1)).get('q');
+  if (!q) return;
+  if (!$('urlInput').value || !$('tokenInput').value) {
+    return log('Completează URL și Token jos, apoi comanda se deschide.', 'bad');
+  }
+  history.replaceState(null, '', location.pathname);
+  setViewOnly(true);
+  cauta(q);
+}
+window.addEventListener('hashchange', deschideLink);
+['urlInput', 'tokenInput'].forEach(id => $(id).addEventListener('change', deschideLink));
+deschideLink();
 </script>
 </body>
 </html>
