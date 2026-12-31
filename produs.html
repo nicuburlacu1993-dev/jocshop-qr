@@ -1,3 +1,15 @@
+
+
+
+
+Nicu Burlacu
+Plus
+
+
+produs_v2_1
+
+Exportă
+
 <!DOCTYPE html>
 <html lang="ro">
 <head>
@@ -14,13 +26,14 @@ input,textarea,button{box-sizing:border-box;width:100%;margin-top:4px;padding:12
 input[type=checkbox]{width:auto;margin-right:8px}
 button{background:#0a84ff;border:0;font-weight:600;margin-top:10px}
 a{color:#64b5ff}
-#msg{padding:12px;border-radius:8px;background:#2c2c2e}
-#msg.ok{background:#1c5c33}#msg.bad{background:#7a241c}
+#msg{padding:12px;border-radius:8px;background:#2c2c2e;white-space:pre-line}
+#msg.ok{background:#1c5c33}#msg.bad{background:#7a241c}#msg.warn{background:#6b4e00}
 .card{background:#1c1c1e;padding:16px;border-radius:12px}
 h2{font-size:20px}
 .nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .nav a{padding:12px 4px;border-radius:8px;background:#3a3a3c;color:#fff;text-align:center;text-decoration:none;font-weight:600}
 .nav a:last-child{background:#248a3d}
+.ver{margin-top:10px;font-size:12px;color:#8e8e93;text-align:center}
 </style>
 </head>
 <body>
@@ -37,6 +50,7 @@ h2{font-size:20px}
 <div id="exista" hidden style="margin-bottom:10px;padding:12px;border:2px solid #ffd60a;border-radius:8px;white-space:pre-line"></div>
 <button id="save" type="button">Adaugă în Produse</button>
 <button id="copy" type="button" style="background:#3a3a3c;margin-top:28px">Copiază butonul-marcaj</button>
+<div class="ver">v2.1 · Rostimport en-gros</div>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -125,8 +139,10 @@ $('read').onclick = async () => {
   $('nume').value = j.nume || '';
   $('pret').value = j.pret || '';
   if (j.existent) show('Produsul există deja — vezi mai jos.', 'bad');
-  else if (j.sku && j.nume && j.pret) info();
-  else show('Nu am găsit tot. Completează manual.', 'bad');
+  else if (j.sku && j.nume && j.pret) {
+    const nota = /rostimport\.md/i.test(u) ? '\nVerifică prețul (serverul nu vede sesiunea logată).' : '';
+    show(`Se va salva: ${pret()} MDL${$('minus').checked ? ' (-20% aplicat)' : ''}.${nota}`, nota ? 'warn' : 'ok');
+  } else show('Nu am găsit tot. Completează manual.', 'bad');
 };
 
 $('save').onclick = async () => {
@@ -158,30 +174,41 @@ function marcaj(dest) {
     const n = parseFloat(v);
     return isNaN(n) || n <= 0 ? '' : String(Math.round(n * 100) / 100);
   };
-  const faraTaiate = el => {
-    if (!el) return '';
-    const out = [];
-    const w = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
-    let nod;
-    while ((nod = w.nextNode())) {
-      const par = nod.parentElement;
-      if (!par || par.closest('del, s, strike, .old-price, .price-old, script, style')) continue;
-      let taiat = false, cur = par;
-      while (cur && cur !== el.parentElement) {
-        if (getComputedStyle(cur).textDecorationLine.indexOf('line-through') >= 0) { taiat = true; break; }
-        cur = cur.parentElement;
-      }
-      if (!taiat) out.push(nod.nodeValue);
+  const esteVizibil = el => {
+    if (!el || el.nodeType !== 1 || el.closest('script, style, noscript, template')) return false;
+    const r = el.getBoundingClientRect();
+    if (r.width <= 0 || r.height <= 0) return false;
+    let cur = el, d = 0;
+    while (cur && cur.nodeType === 1 && d < 8) {
+      const st = getComputedStyle(cur);
+      if (st.display === 'none' || st.visibility === 'hidden' || parseFloat(st.opacity) === 0) return false;
+      cur = cur.parentElement;
+      d++;
     }
-    return out.join(' ');
+    return true;
   };
+  const esteTaiat = el => {
+    if (!el) return false;
+    if (el.closest('del, s, strike, .old-price, .price-old, .old_price, .price_old, .line-through, .strikethrough')) return true;
+    let cur = el, d = 0;
+    while (cur && cur.nodeType === 1 && d < 6) {
+      const cls = String(cur.className || '');
+      if (/(?:^|[\s_-])(old|strike|strikethrough|crossed)(?:[\s_-]|$)/i.test(cls)) return true;
+      if (getComputedStyle(cur).textDecorationLine.indexOf('line-through') >= 0) return true;
+      cur = cur.parentElement;
+      d++;
+    }
+    return false;
+  };
+  const rePretCur = /(\d[\d\s\u00a0.]*[.,]\d{2}|\d+)\s*(?:mdl|lei|мдл|лей)(?=[\s,.;:!?)/]|$)/gi;
   const iaPret = txt => {
-    const m = String(txt || '').match(/(\d[\d\s.]*[.,]\d{2}|\d+)\s*(?:mdl|lei|мдл|лей)(?=[\s,.;:!?)/]|$)/gi);
+    const s = String(txt || '');
+    const m = s.match(rePretCur);
     if (m && m.length) return cleanNum(m[m.length - 1]);
-    const m2 = String(txt || '').match(/\d[\d\s.]*[.,]\d{2}|\d+(?:[.,]\d+)?/g);
+    const m2 = s.match(/\d[\d\s\u00a0.]*[.,]\d{2}|\d+(?:[.,]\d+)?/g);
     return m2 && m2.length ? cleanNum(m2[m2.length - 1]) : '';
   };
-  let nume = '', sku = '', pret = '';
+  let nume = '', sku = '', pret = '', src = '', ldPret = '';
   document.querySelectorAll('script[type="application/ld+json"]').forEach(sc => {
     try {
       const data = JSON.parse(sc.textContent);
@@ -191,7 +218,7 @@ function marcaj(dest) {
         nume = nume || String(n.name || '').trim();
         sku = sku || String(n.sku || n.mpn || '').trim();
         const o = [].concat(n.offers || [])[0] || {};
-        pret = pret || cleanNum(o.price || o.lowPrice);
+        ldPret = ldPret || cleanNum(o.price || o.lowPrice);
       });
     } catch (e) {}
   });
@@ -206,72 +233,109 @@ function marcaj(dest) {
   if (!sku && /jucarii\.md/i.test(host)) {
     sku = (location.pathname.match(/-(\d{4,6})\/?$/) || [])[1] || '';
   }
+  let dbg = '';
   if (/rostimport\.md/i.test(host)) {
-    let pretRost = '';
-    const cand = [...document.querySelectorAll('div, section, p, span, tr, li')]
-      .filter(el => {
-        const t = el.textContent || '';
-        return el.children.length <= 6 && t.length < 200 &&
-          /pre[tțţ]ul\s+en-gros/i.test(t) &&
-          !/pre[tțţ]ul\s+(?:cu\s+am[aă]nuntul|retail)/i.test(t);
-      })
-      .sort((a, b) => a.textContent.length - b.textContent.length);
-    for (const box of cand) {
-      let p = iaPret(faraTaiate(box));
-      if (!p && box.parentElement && box.parentElement.textContent.length < 220 &&
-          !/pre[tțţ]ul\s+(?:cu\s+am[aă]nuntul|retail)/i.test(box.parentElement.textContent)) {
-        p = iaPret(faraTaiate(box.parentElement));
-      }
-      if (p) { pretRost = p; break; }
+    const reEticheta = /pre[tțţ]ul[\s\u00a0]+en[\s\u00a0\-\u2010-\u2015]*gros|оптовая[\s\u00a0]+цена|wholesale[\s\u00a0]+price/i;
+    const reStop = /comentariu|în[\s\u00a0]+co[sșş]|adaug[aă][\s\u00a0]+în|pre[tțţ]ul[\s\u00a0]+(?:cu[\s\u00a0]+am[aă]nuntul|retail)|розничная|в[\s\u00a0]+корзину|add[\s\u00a0]+to[\s\u00a0]+cart/i;
+    const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    const noduri = [];
+    let nod, startH1 = -1;
+    while ((nod = w.nextNode())) {
+      if (h1 && startH1 < 0 && h1.contains(nod)) startH1 = noduri.length;
+      const txt = (nod.nodeValue || '').replace(/\s+/g, ' ').trim();
+      if (!txt) continue;
+      const par = nod.parentElement;
+      if (!esteVizibil(par)) continue;
+      noduri.push({ txt, par, taiat: esteTaiat(par) });
     }
-    if (pretRost) pret = pretRost;
+    const cautaIdx = from => {
+      for (let i = from; i < noduri.length; i++) {
+        if (reEticheta.test(noduri[i].txt)) return i;
+        if (i + 1 < noduri.length && reEticheta.test(noduri[i].txt + ' ' + noduri[i + 1].txt)) return i + 1;
+      }
+      return -1;
+    };
+    let idx = startH1 >= 0 ? cautaIdx(startH1) : -1;
+    if (idx < 0) idx = cautaIdx(0);
+    if (idx >= 0) {
+      const parts = [noduri[idx].txt];
+      for (let j = idx + 1; j < noduri.length && j <= idx + 12; j++) {
+        if (reStop.test(noduri[j].txt)) break;
+        if (!noduri[j].taiat) parts.push(noduri[j].txt);
+      }
+      const zona = parts.join(' ');
+      dbg = zona.slice(0, 70);
+      const m = zona.match(rePretCur);
+      if (m && m.length) { pret = cleanNum(m[m.length - 1]); src = 'engros'; }
+      else {
+        const afterLabel = zona.replace(reEticheta, '');
+        const m2 = afterLabel.match(/\d[\d\s\u00a0.]*[.,]\d{2}/g);
+        if (m2 && m2.length) { pret = cleanNum(m2[m2.length - 1]); src = 'engros'; }
+      }
+    }
+    if (!pret) {
+      const allEl = [...document.querySelectorAll('div,section,p,span,td,th,tr,li,label,h2,h3,h4,b,strong')]
+        .filter(el => el.children.length <= 4 && (el.textContent || '').length < 180 && reEticheta.test(el.textContent || '') && esteVizibil(el));
+      for (const el of allEl) {
+        const p = el.parentElement;
+        if (!p) continue;
+        const t = String(p.innerText || '').split(reStop)[0];
+        const m = t.match(rePretCur);
+        if (m && m.length) { pret = cleanNum(m[m.length - 1]); src = 'engros'; dbg = t.replace(/\s+/g, ' ').slice(0, 70); break; }
+      }
+    }
   } else if (/jucarii\.md/i.test(host)) {
     const el = document.querySelector('.summary .price');
-    if (el) pret = iaPret((el.querySelector('ins') || el).textContent);
+    if (el) { pret = iaPret((el.querySelector('ins') || el).textContent); if (pret) src = 'dom'; }
+    if (!pret && ldPret) { pret = ldPret; src = 'ld'; }
   } else if (/magnat\.md/i.test(host)) {
+    if (ldPret) { pret = ldPret; src = 'ld'; }
     if (!pret) {
       const meta = document.querySelector('meta[property="product:price:amount"], meta[itemprop="price"]')?.getAttribute('content');
-      if (meta) pret = cleanNum(meta);
+      if (meta) { pret = cleanNum(meta); if (pret) src = 'meta'; }
     }
     if (!pret && h1) {
-      const re = /\b\d[\d\s.]*[.,]\d{2}\s*(?:MDL|lei|мдл|лей)(?=[\s,.;:!?)/]|$)|\b\d{2,}\s*(?:MDL|lei|мдл|лей)(?=[\s,.;:!?)/]|$)/i;
+      const re = /\b\d[\d\s\u00a0.]*[.,]\d{2}\s*(?:MDL|lei|мдл|лей)(?=[\s,.;:!?)/]|$)|\b\d{2,}\s*(?:MDL|lei|мдл|лей)(?=[\s,.;:!?)/]|$)/i;
       const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
       let dupa = false, nod;
       while ((nod = w.nextNode())) {
         if (!dupa) { if (h1.contains(nod)) dupa = true; continue; }
         const par = nod.parentElement;
-        if (!par || par.closest('del, s, strike, .old-price, .price-old, script, style, header, nav, footer, .related, .products, .swiper, .slick, .carousel, .upsells, .cross-sells')) continue;
-        const r = par.getBoundingClientRect();
+        if (!par || !esteVizibil(par) || esteTaiat(par) || par.closest('header, nav, footer, .related, .products, .swiper, .slick, .carousel, .upsells, .cross-sells')) continue;
         const sursa = re.test(nod.nodeValue) ? nod.nodeValue
           : (par.parentElement && par.parentElement.textContent.length < 40 && re.test(par.parentElement.textContent) ? par.parentElement.textContent : '');
-        if (sursa && r.width > 0 && r.height > 0 && getComputedStyle(par).textDecorationLine.indexOf('line-through') < 0) {
-          pret = cleanNum(sursa.match(re)[0]);
-          if (pret) break;
-        }
+        if (sursa) { pret = cleanNum(sursa.match(re)[0]); if (pret) { src = 'dom'; break; } }
       }
     }
+  } else {
+    if (ldPret) { pret = ldPret; src = 'ld'; }
+    if (!pret) {
+      const meta = document.querySelector('meta[property="product:price:amount"], meta[itemprop="price"]')?.getAttribute('content');
+      if (meta) { pret = cleanNum(meta); if (pret) src = 'meta'; }
+    }
+    if (!pret) {
+      const el = document.querySelector('.summary .price');
+      if (el) { pret = iaPret((el.querySelector('ins') || el).textContent); if (pret) src = 'dom'; }
+    }
   }
-  if (!pret) {
-    const meta = document.querySelector('meta[property="product:price:amount"], meta[itemprop="price"]')?.getAttribute('content');
-    if (meta) pret = cleanNum(meta);
-  }
-  if (!pret && !/magnat\.md|rostimport\.md/i.test(host)) {
-    const el = document.querySelector('.summary .price');
-    if (el) pret = iaPret((el.querySelector('ins') || el).textContent);
-  }
-  location.href = dest + '#' + new URLSearchParams({
+  const params = new URLSearchParams({
     url: location.href.split(/[?#]/)[0],
     sku: sku.trim(),
     nume: nume.trim(),
-    pret
+    pret,
+    src: src || 'none',
+    ver: '2.1'
   });
+  if (dbg && !pret) params.set('dbg', dbg);
+  location.href = dest + '#' + params;
 }
 
 $('copy').onclick = async () => {
-  const cod = 'javascript:' + encodeURIComponent(`(${marcaj})(${JSON.stringify(location.href.split(/[?#]/)[0])})`);
+  const fn = String(marcaj).replace(/\n\s+/g, ' ');
+  const cod = 'javascript:' + encodeURIComponent(`(${fn})(${JSON.stringify(location.href.split(/[?#]/)[0])})`);
   try {
     await navigator.clipboard.writeText(cod);
-    show('Copiat. Lipește-l în adresa marcajului din Safari.', 'ok');
+    show('Copiat (v2.1). Lipește-l în adresa marcajului din Safari.', 'ok');
   } catch (e) {
     show('Nu am putut copia.', 'bad');
   }
@@ -280,18 +344,35 @@ $('copy').onclick = async () => {
 async function primeste() {
   const d = new URLSearchParams(location.hash.slice(1));
   if (!d.get('url')) return;
+  const u = d.get('url') || '';
+  const src = d.get('src') || 'vechi';
+  const ver = d.get('ver') || '';
+  const dbg = d.get('dbg') || '';
+  const isRost = /rostimport\.md/i.test(u);
   ['url', 'sku', 'nume', 'pret'].forEach(k => $(k).value = d.get(k) || '');
-  aplicaReducereDupaSite($('url').value);
+  aplicaReducereDupaSite(u);
+  const aVenitPretDinMarcaj = !!$('pret').value;
   info();
   history.replaceState(null, '', location.pathname);
-  const j = await api({ actiune: 'produs_citeste', url: $('url').value });
+  const j = await api({ actiune: 'produs_citeste', url: u });
   if (!j) return;
   if (!$('sku').value && j.sku) $('sku').value = j.sku;
   if (!$('nume').value && j.nume) $('nume').value = j.nume;
-  if (!$('pret').value && j.pret) $('pret').value = j.pret;
+  let dinServer = false;
+  if (!$('pret').value && j.pret && !(isRost && src === 'none')) {
+    $('pret').value = j.pret;
+    dinServer = true;
+  }
   if (j.existent) show('Produsul există deja — vezi mai jos.', 'bad');
-  else if (pret() > 0) show(`Date preluate. Se va salva: ${pret()} MDL${$('minus').checked ? ' (-20%)' : ''}.`, 'ok');
-  else show('Date parțiale. Completează prețul și salvează.', 'bad');
+  else if (ver !== '2.1') {
+    show(`ATENȚIE: Ai folosit marcajul vechi în Safari! Apasă „Copiază butonul-marcaj” și înlocuiește-l.\nPreț actual: ${$('pret').value || '—'} → se va salva ${pret() || '—'} MDL.`, 'warn');
+  } else if (isRost && src === 'none' && !aVenitPretDinMarcaj) {
+    show(`Nu am găsit „Prețul en-gros” pe pagină. Completează-l manual.${dbg ? '\nZona găsită: ' + dbg : ''}`, 'bad');
+  } else if (pret() > 0) {
+    const eticheta = dinServer ? 'server' : (src === 'engros' ? 'en-gros din pagină' : src);
+    const tip = (isRost && src !== 'engros') ? 'warn' : 'ok';
+    show(`Date preluate (${eticheta}). Se va salva: ${pret()} MDL${$('minus').checked ? ' (-20%)' : ''}.`, tip);
+  } else show('Date parțiale. Completează prețul și salvează.', 'bad');
 }
 primeste();
 window.onhashchange = primeste;
