@@ -15,10 +15,16 @@ button{background:#0a84ff;border:0;font-weight:600;margin-top:10px}
 a{color:#64b5ff}
 #msg{padding:12px;border-radius:8px;background:#2c2c2e}
 #msg.ok{background:#1c5c33}#msg.bad{background:#7a241c}
+.card{background:#1c1c1e;padding:16px;border-radius:12px}
+h2{font-size:20px}
+.nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.nav a{padding:12px 4px;border-radius:8px;background:#3a3a3c;color:#fff;text-align:center;text-decoration:none;font-weight:600}
+.nav a:last-child{background:#248a3d}
 </style>
 </head>
 <body>
-<a href="index.html">← Scaner</a>
+<div class="card">
+<div class="nav"><a href="index.html">← Scaner</a><a href="comanda.html">➕ Comandă nouă</a></div>
 <h2>Produs nou</h2>
 <label>Link produs</label><input id="url" type="url" placeholder="https://...">
 <button id="read" type="button">Preia datele din link</button>
@@ -30,6 +36,7 @@ a{color:#64b5ff}
 <div id="exista" hidden style="margin-bottom:10px;padding:12px;border:2px solid #ffd60a;border-radius:8px;white-space:pre-line"></div>
 <button id="save" type="button">Adaugă în Produse</button>
 <button id="copy" type="button" style="background:#3a3a3c;margin-top:28px">Copiază butonul-marcaj</button>
+</div>
 <script>
 const $ = id => document.getElementById(id);
 let busy = false;
@@ -38,7 +45,7 @@ const load = k => { try { return localStorage.getItem(k) || ''; } catch (e) { re
 const pret = () => Math.round(Number($('pret').value.replace(',', '.')) * ($('minus').checked ? 80 : 100)) / 100;
 const info = () => { if (pret() > 0) show(`Se va salva: ${pret()} MDL`); };
 $('pret').oninput = $('minus').onchange = info;
-$('url').onchange = () => { ['sku', 'nume'].forEach(k => $(k).value = ''); afiseaza(null); };
+$('url').onchange = () => { ['sku', 'nume', 'pret'].forEach(k => $(k).value = ''); afiseaza(null); };
 
 function afiseaza(p) {
   const box = $('exista');
@@ -78,7 +85,8 @@ $('read').onclick = async () => {
   if (!j) return;
   $('sku').value = j.sku;
   $('nume').value = j.nume;
-  show(j.sku && j.nume ? 'Verifică SKU și denumirea, apoi scrie prețul.' : 'Nu am găsit tot. Completează manual.', j.sku && j.nume ? 'ok' : 'bad');
+  $('pret').value = j.pret || '';
+  show(j.sku && j.nume ? 'Verifică SKU, denumirea și prețul.' : 'Nu am găsit tot. Completează manual.', j.sku && j.nume ? 'ok' : 'bad');
 };
 
 $('save').onclick = async () => {
@@ -96,7 +104,7 @@ function marcaj(dest) {
     (text.match(/(?:SKU|Articol)\s*:?\s*((?:RI-)?[A-Z0-9][A-Z0-9\/_-]{2,})/) || [])[1] || '';
   const p = q('.summary .price, p.price');
   let pret = '';
-  if (p && /angro/i.test(p.parentElement.textContent)) {
+  if (p) {
     const m = (p.querySelector('ins') || p).textContent.match(/\d[\d.\s]*,\d{2}|\d+(\.\d+)?/);
     if (m) pret = m[0].replace(/[.\s](?=\d{3})/g, '').replace(',', '.');
   }
