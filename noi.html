@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#111111">
+<title>Comenzi noi — JocShop</title>
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+  :root { color-scheme: dark; }
+  body { font-family: system-ui, Arial, sans-serif; margin: 0 auto; max-width: 508px; padding: 14px; box-sizing: border-box; background: #111; color: #f5f5f5; }
+  .card { max-width: 480px; margin: 0 auto; background: #1c1c1e; padding: 16px; border-radius: 12px; }
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: -16px -16px 14px; padding: 8px 6px 0; background: #141416; border-bottom: 1px solid #3a3a3c; border-radius: 12px 12px 0 0; position: sticky; top: 0; z-index: 20; box-shadow: 0 -14px 0 #111; font-family: system-ui, Arial, sans-serif; box-sizing: border-box; }
+  .tabs a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; box-sizing: border-box; padding: 8px 2px 9px; border: 1px solid #2c2c2e; border-bottom: none; border-radius: 10px 10px 0 0; background: #232326; color: #a1a1a6; text-align: center; text-decoration: none; font-size: 11.5px; font-weight: 600; line-height: 1.15; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  .tabs a .ico { font-size: 16px; line-height: 1; }
+  .tabs a:hover { background: #2c2c2e; color: #f5f5f5; }
+  .tabs a.active { background: #1c1c1e; color: #fff; border-color: #3a3a3c; border-top: 3px solid #0a84ff; padding-top: 6px; padding-bottom: 10px; margin-bottom: -1px; z-index: 1; }
+  .tabs .badge-cnt { position: absolute; top: 3px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #ff453a; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+  .tabs .badge-cnt[hidden] { display: none; }
+  .head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  h2 { margin: 0; font-size: 20px; }
+  .refresh { width: auto; margin: 0; padding: 9px 12px; background: #0a84ff; border: 0; border-radius: 8px; color: #fff; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
+  .refresh:disabled { opacity: 0.6; }
+  input, select, button { box-sizing: border-box; width: 100%; padding: 11px; border: 1px solid #3a3a3c; border-radius: 8px; background: #2c2c2e; color: #fff; font: inherit; }
+  button { border: 0; font-weight: 600; background: #0a84ff; }
+  button.secondary { background: #3a3a3c; }
+  #search { margin-top: 10px; font-size: 15px; }
+  .filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
+  .filters button { padding: 8px 4px; font-size: 13px; background: #2c2c2e; border: 1px solid #3a3a3c; color: #d1d1d6; white-space: nowrap; }
+  .filters button.active { background: #0a84ff; border-color: #0a84ff; color: #fff; }
+  #msg { margin: 10px 0 0; padding: 11px 12px; border-radius: 8px; background: #2c2c2e; font-size: 14px; white-space: pre-line; line-height: 1.4; }
+  #msg.ok { background: #1c5c33; }
+  #msg.bad { background: #7a241c; }
+  #msg.warn { background: #6b4e00; }
+  #list { margin-top: 12px; display: flex; flex-direction: column; gap: 12px; }
+  .order { background: #232326; border: 1px solid #3a3a3c; border-radius: 10px; padding: 12px; }
+  .order-top { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .order-nr { font-weight: 700; font-size: 16px; color: #fff; }
+  .order-date { font-size: 13px; color: #98989f; }
+  .badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .badge { font-size: 12px; padding: 3px 8px; border-radius: 999px; background: #3a3a3c; color: #f5f5f5; }
+  .badge.noawb { background: #6b4e00; color: #ffd60a; border: 1px solid #ffd60a; font-weight: 600; }
+  .badge.awb { background: #1c5c33; color: #b7f5c8; }
+  .badge.repeat { background: #1a4b84; color: #b8dcff; }
+  .client { margin-top: 8px; font-weight: 700; font-size: 16px; }
+  .line { margin-top: 4px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
+  a.inline { color: #64b5ff; text-decoration: underline; }
+  .maps { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; }
+  .maps a { display: block; padding: 8px 6px; border-radius: 8px; text-align: center; text-decoration: none; font-weight: 600; font-size: 14px; }
+  .maps a.waze { background: #33ccff; color: #000; }
+  .maps a.gmaps { background: #1a73e8; color: #fff; }
+  table { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
+  th, td { border: 1px solid #48484a; padding: 7px; text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+  th { background: #2c2c2e; }
+  td:last-child, th:last-child { text-align: center; width: 48px; }
+  td a { color: #64b5ff; text-decoration: underline; }
+  .totals { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 14px; align-items: baseline; }
+  .totals .sum { font-weight: 700; font-size: 16px; color: #fff; }
+  .obs { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #2c2c2e; border-left: 3px solid #ffd60a; font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
+  .status-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 10px; }
+  .status-row select { padding: 10px; font-size: 14px; }
+  .status-row button { width: auto; padding: 10px 14px; font-size: 14px; background: #0a84ff; }
+  .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .actions a, .actions button { display: block; padding: 9px 6px; border-radius: 8px; background: #3a3a3c; color: #fff; text-align: center; text-decoration: none; font-weight: 600; font-size: 14px; margin: 0; border: 0; }
+  .actions a.call { background: #248a3d; }
+  .empty { text-align: center; color: #98989f; padding: 24px 8px; font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="card">
+  <nav class="tabs" aria-label="File aplicație">
+    <a href="index.html"><span class="ico" aria-hidden="true">📷</span><span>Scaner</span></a>
+    <a href="noi.html" class="active" aria-current="page"><span class="ico" aria-hidden="true">🆕</span><span>Noi</span><span id="badgeNoi" class="badge-cnt" hidden></span></a>
+    <a href="comanda.html"><span class="ico" aria-hidden="true">➕</span><span>Comandă</span></a>
+    <a href="produs.html"><span class="ico" aria-hidden="true">📦</span><span>Produs</span></a>
+  </nav>
+  <div class="head">
+    <h2 id="titlu">Comenzi noi</h2>
+    <button id="refresh" class="refresh" type="button">🔄 Reîncarcă</button>
+  </div>
+  <input id="search" type="search" placeholder="Caută client, telefon, nr., AWB sau produs..." autocomplete="off">
+  <div class="filters" role="tablist">
+    <button type="button" data-f="toate" class="active">Toate</button>
+    <button type="button" data-f="fara_awb">Fără AWB</button>
+    <button type="button" data-f="cu_awb">Cu AWB</button>
+  </div>
+  <p id="msg" role="status">Se încarcă comenzile noi...</p>
+  <div id="list"></div>
+</div>
+
+<script>
+const $ = id => document.getElementById(id);
+const load = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+let comenzi = [];
+let statusuri = ['În livrare', 'Tentativă de livrare', 'Livrată', 'Încasată', 'Retur/Refuz', 'Anulată'];
+let filtru = 'toate';
+let busy = false;
+let linkuri = null;
+
+function show(t, c) { $('msg').textContent = t; $('msg').className = c || ''; }
+function simplu(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+}
+function formatMdl(n) {
+  const v = Math.round((Number(n) || 0) * 100) / 100;
+  return v.toLocaleString('ro-RO', { minimumFractionDigits: v % 1 ? 2 : 0, maximumFractionDigits: 2 }) + ' MDL';
+}
+function curataAdresaHarta(a) {
+  let q = String(a || '')
+    .replace(/["„”]/g, ' ')
+    .replace(/(^|[\s,;.(])(sc|scara|ap|apt|apartament|et|etajul|etaj|подъезд|под|кв|эт)(?:\.\s*|\s+)(?:\d[\dA-Za-zА-Яа-я/-]*|[A-Za-zА-Яа-я](?=[\s,;.)]|$))/gi, '$1 ')
+    .replace(/(?:\s*,\s*)+/g, ', ')
+    .replace(/\s+/g, ' ')
+    .replace(/^[,\s]+|[,\s]+$/g, '');
+  if (q && !/moldova/i.test(q)) q += ', Moldova';
+  return q;
+}
+function getLinkuri() {
+  const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
+  if (!url || !token) return Promise.resolve({});
+  linkuri = linkuri || fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ actiune: 'liste', token })
+  })
+    .then(r => r.json())
+    .then(j => j.ok && Array.isArray(j.produse) ? Object.fromEntries(j.produse.map(p => [p.nume, p.link])) : {})
+    .catch(() => { linkuri = null; return {}; });
+  return linkuri;
+}
+
+function actualizeazaFiltre() {
+  const fara = comenzi.filter(c => !String(c.awb || '').trim()).length;
+  const cu = comenzi.length - fara;
+  document.querySelectorAll('.filters button').forEach(b => {
+    const f = b.dataset.f;
+    b.classList.toggle('active', f === filtru);
+    if (f === 'toate') b.textContent = `Toate (${comenzi.length})`;
+    else if (f === 'fara_awb') b.textContent = `Fără AWB (${fara})`;
+    else b.textContent = `Cu AWB (${cu})`;
+  });
+  $('titlu').textContent = comenzi.length ? `Comenzi noi (${comenzi.length})` : 'Comenzi noi';
+  seteazaBadgeNoi(comenzi.length);
+}
+
+function getVizibile() {
+  const q = simplu($('search').value.trim()).split(/\s+/).filter(Boolean);
+  return comenzi.filter(c => {
+    const areAwb = !!String(c.awb || '').trim();
+    if (filtru === 'fara_awb' && areAwb) return false;
+    if (filtru === 'cu_awb' && !areAwb) return false;
+    if (!q.length) return true;
+    const hay = simplu([c.nr, c.awb, c.data, c.client, c.telefon, c.adresa, c.sursa, c.observatii, (c.produse || []).join(' ')].join(' '));
+    return q.every(w => hay.includes(w));
+  });
+}
+
+function creeazaCard(c, map) {
+  const el = document.createElement('div');
+  el.className = 'order';
+
+  const top = document.createElement('div');
+  top.className = 'order-top';
+  const nr = document.createElement('div');
+  nr.className = 'order-nr';
+  nr.textContent = c.nr ? `#${c.nr}` : `Rând ${c.rand}`;
+  const dt = document.createElement('div');
+  dt.className = 'order-date';
+  dt.textContent = c.data || '';
+  top.append(nr, dt);
+  el.appendChild(top);
+
+  const badges = document.createElement('div');
+  badges.className = 'badges';
+  const bAwb = document.createElement('span');
+  if (String(c.awb || '').trim()) {
+    bAwb.className = 'badge awb';
+    bAwb.textContent = `AWB: ${c.awb}`;
+  } else {
+    bAwb.className = 'badge noawb';
+    bAwb.textContent = '⚠️ Fără AWB';
+  }
+  badges.appendChild(bAwb);
+  if (c.tipClient) {
+    const bTip = document.createElement('span');
+    bTip.className = /repetat/i.test(c.tipClient) ? 'badge repeat' : 'badge';
+    bTip.textContent = c.tipClient;
+    badges.appendChild(bTip);
+  }
+  if (c.sursa) {
+    const bSursa = document.createElement('span');
+    bSursa.className = 'badge';
+    bSursa.textContent = c.sursa;
+    badges.appendChild(bSursa);
+  }
+  el.appendChild(badges);
+
+  if (c.client) {
+    const cli = document.createElement('div');
+    cli.className = 'client';
+    cli.textContent = c.client;
+    el.appendChild(cli);
+  }
+
+  if (c.telefon) {
+    const tel = document.createElement('div');
+    tel.className = 'line';
+    tel.append('Telefon: ');
+    const telDigits = String(c.telefon).replace(/\D/g, '');
+    if (telDigits.length === 8) {
+      const a = document.createElement('a');
+      a.className = 'inline';
+      a.href = 'tel:+373' + telDigits;
+      a.textContent = telDigits;
+      tel.appendChild(a);
+    } else {
+      tel.append(String(c.telefon));
+    }
+    el.appendChild(tel);
+  }
+
+  if (c.adresa && String(c.adresa).trim()) {
+    const q = encodeURIComponent(curataAdresaHarta(c.adresa));
+    const wazeUrl = 'https://waze.com/ul?q=' + q + '&navigate=yes';
+    const gmapsUrl = 'https://www.google.com/maps/search/?api=1&query=' + q;
+    const addr = document.createElement('div');
+    addr.className = 'line';
+    addr.append('Adresa: ');
+    const a = document.createElement('a');
+    a.className = 'inline';
+    a.href = wazeUrl;
+    a.target = '_blank';
+    a.rel = 'noopener';
+    a.textContent = c.adresa;
+    addr.appendChild(a);
+    el.appendChild(addr);
+
+    const maps = document.createElement('div');
+    maps.className = 'maps';
+    const w = document.createElement('a');
+    w.className = 'waze'; w.href = wazeUrl; w.target = '_blank'; w.rel = 'noopener'; w.textContent = '🧭 Waze';
+    const g = document.createElement('a');
+    g.className = 'gmaps'; g.href = gmapsUrl; g.target = '_blank'; g.rel = 'noopener'; g.textContent = '📍 Google Hărți';
+    maps.append(w, g);
+    el.appendChild(maps);
+  }
+
+  if (c.produse && c.produse.length) {
+    const table = document.createElement('table');
+    const row = (name, qty, tag) => {
+      const tr = table.insertRow();
+      const c1 = document.createElement(tag || 'td');
+      const c2 = document.createElement(tag || 'td');
+      if (!tag && map && /^https?:\/\//.test(map[name] || '')) {
+        const a = document.createElement('a');
+        a.href = map[name];
+        a.target = '_blank';
+        a.rel = 'noopener';
+        a.textContent = name;
+        c1.appendChild(a);
+      } else {
+        c1.textContent = name;
+      }
+      c2.textContent = qty;
+      tr.append(c1, c2);
+    };
+    row('Produs', 'Cant.', 'th');
+    c.produse.flatMap(p => p.split(';')).map(p => p.trim().replace(/ \(x(\d+)\)$/, ' × $1')).filter(Boolean).forEach(p => {
+      const i = p.lastIndexOf(' × ');
+      if (i < 0) row(p, '');
+      else row(p.slice(0, i), p.slice(i + 3));
+    });
+    el.appendChild(table);
+  }
+
+  const totals = document.createElement('div');
+  totals.className = 'totals';
+  const sum = document.createElement('span');
+  sum.className = 'sum';
+  sum.textContent = `Total: ${formatMdl(c.total)}`;
+  totals.appendChild(sum);
+  if (c.plata) {
+    const pl = document.createElement('span');
+    pl.textContent = `Plată: ${c.plata}`;
+    totals.appendChild(pl);
+  }
+  if (Number(c.transport) > 0) {
+    const tr = document.createElement('span');
+    tr.textContent = `Transport: ${formatMdl(c.transport)}`;
+    totals.appendChild(tr);
+  }
+  el.appendChild(totals);
+
+  if (c.observatii) {
+    const obs = document.createElement('div');
+    obs.className = 'obs';
+    obs.textContent = `Observații: ${c.observatii}`;
+    el.appendChild(obs);
+  }
+
+  const statusRow = document.createElement('div');
+  statusRow.className = 'status-row';
+  const sel = document.createElement('select');
+  sel.setAttribute('aria-label', 'Status nou');
+  statusuri.forEach(s => sel.add(new Option(s, s)));
+  if (statusuri.includes('În livrare')) sel.value = 'În livrare';
+  const btnSt = document.createElement('button');
+  btnSt.type = 'button';
+  btnSt.textContent = 'Schimbă';
+  btnSt.onclick = () => schimbaStatus(c, sel.value, btnSt);
+  statusRow.append(sel, btnSt);
+  el.appendChild(statusRow);
+
+  const actions = document.createElement('div');
+  actions.className = 'actions';
+  const telDigits = String(c.telefon || '').replace(/\D/g, '');
+  if (telDigits.length === 8) {
+    const call = document.createElement('a');
+    call.className = 'call';
+    call.href = 'tel:+373' + telDigits;
+    call.textContent = '📞 Sună';
+    actions.appendChild(call);
+  }
+  if (c.rand) {
+    const edit = document.createElement('a');
+    edit.href = 'comanda.html?rand=' + c.rand;
+    edit.textContent = '✏️ Editează';
+    actions.appendChild(edit);
+  }
+  const share = document.createElement('button');
+  share.type = 'button';
+  share.textContent = '📤 Distribuie';
+  share.onclick = async () => {
+    const base = location.href.replace(/[^/]*([?#].*)?$/, 'index.html');
+    const url = base + '#q=' + encodeURIComponent(c.awb || c.nr || c.telefon);
+    try {
+      if (navigator.share) await navigator.share({ title: 'Comandă JocShop', url });
+      else { await navigator.clipboard.writeText(url); show('Link copiat.', 'ok'); }
+    } catch (e) {
+      if (e.name !== 'AbortError') show(url);
+    }
+  };
+  actions.appendChild(share);
+  if (c.link && /^https?:\/\//.test(c.link)) {
+    const tbl = document.createElement('a');
+    tbl.href = c.link;
+    tbl.target = '_blank';
+    tbl.rel = 'noopener';
+    tbl.textContent = '📊 Tabel';
+    actions.appendChild(tbl);
+  }
+  el.appendChild(actions);
+
+  return el;
+}
+
+function randeaza(map) {
+  actualizeazaFiltre();
+  const list = $('list');
+  const viz = getVizibile();
+  list.replaceChildren();
+  if (!comenzi.length) {
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = 'Nu există comenzi cu statusul „Nouă”.';
+    list.appendChild(e);
+    return;
+  }
+  if (!viz.length) {
+    const e = document.createElement('div');
+    e.className = 'empty';
+    e.textContent = 'Nicio comandă nu corespunde filtrului curent.';
+    list.appendChild(e);
+    return;
+  }
+  viz.forEach(c => list.appendChild(creeazaCard(c, map)));
+}
+
+function mesajSumar() {
+  const viz = getVizibile();
+  if (!comenzi.length) return show('Nu există comenzi noi.', 'ok');
+  const suma = viz.reduce((s, c) => s + (Number(c.total) || 0), 0);
+  const eticheta = viz.length === 1 ? 'comandă nouă' : 'comenzi noi';
+  show(`${viz.length} ${eticheta} · Total: ${formatMdl(suma)}`, 'ok');
+}
+
+async function schimbaStatus(c, statusNou, btn) {
+  if (busy) return;
+  const label = c.nr ? `#${c.nr}` : `rândul ${c.rand}`;
+  if (!confirm(`Schimbi comanda ${label} în „${statusNou}”?\nClientul poate primi SMS.`)) return;
+  const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
+  busy = true;
+  btn.disabled = true;
+  show(`Se actualizează ${label}...`);
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        actiune: 'status',
+        rand: c.rand,
+        nr: c.nr || '',
+        telefon: c.telefon || '',
+        status: statusNou,
+        token
+      })
+    });
+    const j = await r.json();
+    if (!j.ok) {
+      show(j.mesaj, 'bad');
+    } else {
+      comenzi = comenzi.filter(x => x.rand !== c.rand);
+      const map = await getLinkuri();
+      randeaza(map);
+      show(`${label}: ${j.mesaj}`, 'ok');
+    }
+  } catch (e) {
+    show('Nu am primit confirmare. Verifică în tabel înainte de a repeta.', 'bad');
+  }
+  btn.disabled = false;
+  busy = false;
+}
+
+async function incarca() {
+  const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
+  if (!url || !token) {
+    comenzi = [];
+    randeaza({});
+    return show('Completează URL și Token în pagina Scaner.', 'bad');
+  }
+  if (busy) return;
+  busy = true;
+  $('refresh').disabled = true;
+  show('Se încarcă comenzile noi...');
+  try {
+    const [r, map] = await Promise.all([
+      fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ actiune: 'noi', token })
+      }),
+      getLinkuri()
+    ]);
+    const j = await r.json();
+    if (!j.ok) {
+      const m = String(j.mesaj || '');
+      if (/necunoscut/i.test(m)) {
+        show('Actualizează ComandaWeb.gs în Apps Script și publică o versiune nouă (Deploy → Manage deployments → Edit → New version).', 'warn');
+      } else {
+        show(m || 'Eroare la încărcare.', 'bad');
+      }
+      comenzi = [];
+      randeaza(map);
+    } else {
+      comenzi = Array.isArray(j.comenzi) ? j.comenzi : [];
+      if (Array.isArray(j.statusuri) && j.statusuri.length) {
+        const alte = j.statusuri.filter(s => simplu(s) !== 'noua');
+        if (alte.length) statusuri = alte;
+      }
+      randeaza(map);
+      mesajSumar();
+    }
+  } catch (e) {
+    show('Nu am primit răspuns de la script.', 'bad');
+  }
+  $('refresh').disabled = false;
+  busy = false;
+}
+
+$('refresh').onclick = incarca;
+$('search').oninput = () => getLinkuri().then(map => { randeaza(map); mesajSumar(); });
+document.querySelectorAll('.filters button').forEach(b => {
+  b.onclick = () => {
+    filtru = b.dataset.f;
+    getLinkuri().then(map => { randeaza(map); mesajSumar(); });
+  };
+});
+function seteazaBadgeNoi(n) {
+  const el = $('badgeNoi');
+  if (!el) return;
+  const v = Number(n);
+  if (!isNaN(v) && v > 0) { el.textContent = v > 99 ? '99+' : String(v); el.hidden = false; }
+  else { el.textContent = ''; el.hidden = true; }
+  try { if (!isNaN(v) && v >= 0) sessionStorage.setItem('jocshop_noi_count', String(v)); } catch (e) {}
+}
+try {
+  const cacheNoi = sessionStorage.getItem('jocshop_noi_count');
+  if (cacheNoi !== null && cacheNoi !== '') seteazaBadgeNoi(Number(cacheNoi));
+} catch (e) {}
+window.addEventListener('pageshow', e => { if (e.persisted) incarca(); });
+incarca();
+</script>
+</body>
+</html>
