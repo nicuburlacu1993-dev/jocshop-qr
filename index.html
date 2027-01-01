@@ -194,7 +194,8 @@ function showOrder(c) {
     box.appendChild(mapsRow);
   }
   if (c.telefon) text([`Telefon: ${c.telefon}`]);
-  if (c.produse && c.produse.length) {
+  const listaProd = Array.isArray(c.produse) ? c.produse.map(p => String(p == null ? '' : p)) : [];
+  if (listaProd.length) {
     const table = document.createElement('table');
     const row = (name, qty, tag) => {
       const tr = table.insertRow();
@@ -205,7 +206,7 @@ function showOrder(c) {
       });
     };
     row('Produs', 'Cant.', 'th');
-    c.produse.flatMap(p => p.split(';')).map(p => p.trim().replace(/ \(x(\d+)\)$/, ' × $1')).filter(Boolean).forEach(p => {
+    listaProd.flatMap(p => p.split(';')).map(p => p.trim().replace(/ \(x(\d+)\)$/, ' × $1')).filter(Boolean).forEach(p => {
       const i = p.lastIndexOf(' × ');
       if (i < 0) row(p, '');
       else row(p.slice(0, i), p.slice(i + 3));
@@ -263,7 +264,7 @@ async function schimbaStatus(rand, telefon) {
     if (j.ok && selected) showOrder({ ...selected, status });
     if (j.ok) actualizeazaBadgeNoi();
   } catch (e) {
-    log('Nu am primit confirmare. Verifică în tabel.', 'bad');
+    log(`Nu am primit confirmare (${e && e.message ? e.message : e}). Verifică în tabel.`, 'bad');
   }
   busy = false;
 }
@@ -275,17 +276,32 @@ async function cauta(raw) {
   busy = true;
   showOrder(null);
   log('Caut comanda...');
+  let j;
   try {
     const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
       body: JSON.stringify({ actiune: 'cauta', telefon: raw, token }) });
-    const j = await r.json();
-    if (!j.ok) log(j.mesaj, 'bad');
+    const txt = await r.text();
+    try { j = JSON.parse(txt); }
+    catch (pe) {
+      const preview = txt.replace(/<style[\s\S]*?<\/style>|<script[\s\S]*?<\/script>|<[^>]+>/gi, ' ').replace(/\s+/g, ' ').trim().slice(0, 160);
+      log(`Scriptul a întors altceva decât JSON (HTTP ${r.status}): ${preview || 'răspuns gol'}`, 'bad');
+      busy = false;
+      return;
+    }
+  } catch (e) {
+    log(`Nu am primit răspuns de la script (${(e && e.name ? e.name + ': ' : '') + (e && e.message ? e.message : e)}).`, 'bad');
+    busy = false;
+    return;
+  }
+  try {
+    if (!j || !j.ok) log((j && j.mesaj) || 'Răspuns gol de la script.', 'bad');
     else {
-      const multe = j.comenzi.length > 1;
+      const list = Array.isArray(j.comenzi) ? j.comenzi : [];
+      const multe = list.length > 1;
       log(multe ? `Comenzi găsite: ${j.total}. Alege una:` : 'Comandă găsită. Statusul nu s-a schimbat.', 'ok');
-      showOrder(multe ? null : j.comenzi[0]);
+      showOrder(multe ? null : list[0]);
       $('codManual').value = '';
-      if (j.comenzi.length > 1) j.comenzi.forEach(c => {
+      if (multe) list.forEach(c => {
         const b = document.createElement('button');
         b.type = 'button';
         b.className = 'secondary';
@@ -295,7 +311,7 @@ async function cauta(raw) {
       });
     }
   } catch (e) {
-    log('Nu am primit răspuns de la script.', 'bad');
+    log(`Scriptul a răspuns, dar a apărut o eroare la afișare (${e && e.message ? e.message : e}).`, 'bad');
   }
   busy = false;
 }
@@ -333,7 +349,7 @@ async function send(raw) {
     else signalError();
   } catch (e) {
     signalError();
-    log('Nu am primit confirmare. Verifică în tabel înainte de a repeta.', 'bad');
+    log(`Nu am primit confirmare (${e && e.message ? e.message : e}). Verifică în tabel înainte de a repeta.`, 'bad');
   }
   busy = false;
 }
