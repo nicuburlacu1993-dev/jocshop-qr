@@ -1,15 +1,3 @@
-
-
-
-
-Nicu Burlacu
-Plus
-
-
-noi_actualizat
-
-Exportă
-
 <!DOCTYPE html>
 <html lang="ro">
 <head>
@@ -353,7 +341,7 @@ function actualizeazaFiltre() {
     else b.textContent = `Cu AWB (${cu})`;
   });
   const titluBaza = etichetaFiltru(filtruStatus);
-  const cntTitlu = filtruStatus === 'noi_fara' ? (Number(contoare.noi_fara) || comenzi.length) : totalFiltru || comenzi.length;
+  const cntTitlu = filtruStatus === 'noi_fara' ? (typeof contoare.noi_fara === 'number' ? contoare.noi_fara : comenzi.length) : (typeof totalFiltru === 'number' ? totalFiltru : comenzi.length);
   $('titlu').textContent = cntTitlu ? `${titluBaza} (${cntTitlu})` : titluBaza;
   seteazaBadgeNoi(Number(contoare.noi_fara) || 0);
 }

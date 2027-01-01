@@ -6,9 +6,10 @@
 <meta name="theme-color" content="#111111">
 <title>Produs nou — JocShop</title>
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <style>
 :root{color-scheme:dark}
-body{font:16px system-ui,sans-serif;margin:0 auto;max-width:480px;padding:14px;background:#111;color:#f5f5f5}
+body{font:16px system-ui,sans-serif;margin:0 auto;max-width:508px;padding:14px;box-sizing:border-box;background:#111;color:#f5f5f5}
 label{display:block;margin-top:10px;font-size:13px;color:#d1d1d6}
 input,textarea,button{box-sizing:border-box;width:100%;margin-top:4px;padding:12px;border:1px solid #3a3a3c;border-radius:8px;background:#2c2c2e;color:#fff;font:inherit}
 input[type=checkbox]{width:auto;margin-right:8px}
@@ -16,19 +17,33 @@ button{background:#0a84ff;border:0;font-weight:600;margin-top:10px}
 a{color:#64b5ff}
 #msg{padding:12px;border-radius:8px;background:#2c2c2e;white-space:pre-line}
 #msg.ok{background:#1c5c33}#msg.bad{background:#7a241c}#msg.warn{background:#6b4e00}
-.card{background:#1c1c1e;padding:16px;border-radius:12px}
-h2{font-size:20px}
-.nav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
-.nav a{padding:12px 4px;border-radius:8px;background:#3a3a3c;color:#fff;text-align:center;text-decoration:none;font-weight:600}
-.nav a:last-child{background:#248a3d}
+.card{max-width:480px;margin:0 auto;background:#1c1c1e;padding:16px;border-radius:12px}
+  .tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 3px; margin: -16px -16px 14px; padding: 8px 6px 0; background: #141416; border-bottom: 1px solid #3a3a3c; border-radius: 12px 12px 0 0; position: sticky; top: 0; z-index: 20; box-shadow: 0 -14px 0 #111; font-family: system-ui, Arial, sans-serif; box-sizing: border-box; }
+  .tabs a { position: relative; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-width: 0; box-sizing: border-box; padding: 8px 2px 9px; border: 1px solid #2c2c2e; border-bottom: none; border-radius: 10px 10px 0 0; background: #232326; color: #a1a1a6; text-align: center; text-decoration: none; font-size: 11.5px; font-weight: 600; line-height: 1.15; white-space: nowrap; -webkit-tap-highlight-color: transparent; }
+  .tabs a .ico { font-size: 16px; line-height: 1; }
+  .tabs a:hover { background: #2c2c2e; color: #f5f5f5; }
+  .tabs a.active { background: #1c1c1e; color: #fff; border-color: #3a3a3c; border-top: 3px solid #0a84ff; padding-top: 6px; padding-bottom: 10px; margin-bottom: -1px; z-index: 1; }
+  .tabs .badge-cnt { position: absolute; top: 3px; right: 4px; min-width: 17px; height: 17px; padding: 0 4px; box-sizing: border-box; border-radius: 999px; background: #ff453a; color: #fff; font-size: 10.5px; font-weight: 700; line-height: 17px; text-align: center; }
+  .tabs .badge-cnt[hidden] { display: none; }
+h2{margin:0 0 10px;font-size:20px}
+.tag-furnizor{margin-top:6px;padding:6px 10px;border-radius:8px;font-size:12.5px;background:#2c2c2e;border:1px solid #3a3a3c;color:#d1d1d6}
+.tag-furnizor.disc{background:#1e3a5f;border-color:#0a84ff;color:#b8dcff}
+.tag-furnizor.full{background:#1c5c33;border-color:#30d158;color:#b7f5c8}
+.tag-furnizor[hidden]{display:none}
 .ver{margin-top:10px;font-size:12px;color:#8e8e93;text-align:center}
 </style>
 </head>
 <body>
 <div class="card">
-<div class="nav"><a href="index.html">← Scaner</a><a href="comanda.html">➕ Comandă nouă</a></div>
+  <nav class="tabs" aria-label="File aplicație">
+    <a href="index.html"><span class="ico" aria-hidden="true">📷</span><span>Scaner</span></a>
+    <a href="noi.html"><span class="ico" aria-hidden="true">🆕</span><span>Noi</span><span id="badgeNoi" class="badge-cnt" hidden></span></a>
+    <a href="comanda.html"><span class="ico" aria-hidden="true">➕</span><span>Comandă</span></a>
+    <a href="produs.html" class="active" aria-current="page"><span class="ico" aria-hidden="true">📦</span><span>Produs</span></a>
+  </nav>
 <h2>Produs nou</h2>
 <label>Link produs</label><input id="url" type="url" placeholder="https://...">
+<div id="furnizorTag" class="tag-furnizor" hidden></div>
 <button id="read" type="button">Preia datele din link</button>
 <label>SKU</label><input id="sku">
 <label>Denumire</label><textarea id="nume" rows="3"></textarea>
@@ -38,7 +53,7 @@ h2{font-size:20px}
 <div id="exista" hidden style="margin-bottom:10px;padding:12px;border:2px solid #ffd60a;border-radius:8px;white-space:pre-line"></div>
 <button id="save" type="button">Adaugă în Produse</button>
 <button id="copy" type="button" style="background:#3a3a3c;margin-top:28px">Copiază butonul-marcaj</button>
-<div class="ver">v2.1 · Rostimport en-gros</div>
+<div class="ver">v2.2 · Taburi + furnizori fără dublă reducere</div>
 </div>
 <script>
 const $ = id => document.getElementById(id);
@@ -66,10 +81,40 @@ const info = () => {
   if (p > 0) show(`Se va salva: ${p} MDL${$('minus').checked ? ' (-20% aplicat)' : ''}`);
 };
 
-function aplicaReducereDupaSite(u) {
+const REGULI_FURNIZORI = [
+  { domeniu: 'jucarii.md',    eticheta: 'RICHI-TICHI S. R. L.', reducere: true,  nota: '-20%' },
+  { domeniu: 'rostimport.md', eticheta: 'ROST IMPORT S.R.L.',   reducere: true,  nota: '-20% (en-gros)' },
+  { domeniu: 'magnat.md',     eticheta: 'MEDIAMAGNAT GRUP SRL', reducere: false, nota: 'preț întreg en-gros' }
+];
+function regulaSite(u) {
   const s = String(u || '').toLowerCase();
-  if (s.includes('rostimport.md') || s.includes('jucarii.md')) $('minus').checked = true;
-  else if (s.includes('magnat.md')) $('minus').checked = false;
+  return REGULI_FURNIZORI.find(r => s.includes(r.domeniu)) || null;
+}
+function actualizeazaTagFurnizor(u) {
+  const el = $('furnizorTag');
+  const reg = regulaSite(u);
+  if (!reg) { el.hidden = true; el.textContent = ''; el.className = 'tag-furnizor'; return; }
+  el.textContent = `Furnizor: ${reg.eticheta} · regulă: ${reg.nota}`;
+  el.className = 'tag-furnizor ' + (reg.reducere ? 'disc' : 'full');
+  el.hidden = false;
+}
+function aplicaReducereDupaSite(u) {
+  const reg = regulaSite(u);
+  if (reg) $('minus').checked = reg.reducere;
+  actualizeazaTagFurnizor(u);
+}
+function seteazaPretDinServer(j) {
+  if (j.pretBrut && parsePret(j.pretBrut) > 0) {
+    $('pret').value = j.pretBrut;
+    aplicaReducereDupaSite($('url').value);
+    return true;
+  }
+  if (j.pret && parsePret(j.pret) > 0) {
+    $('pret').value = j.pret;
+    if (regulaSite($('url').value)?.reducere) $('minus').checked = false;
+    return true;
+  }
+  return false;
 }
 
 $('pret').oninput = $('minus').onchange = info;
@@ -121,15 +166,17 @@ async function api(data) {
 
 $('read').onclick = async () => {
   const u = $('url').value.trim();
+  aplicaReducereDupaSite(u);
   const j = await api({ actiune: 'produs_citeste', url: u });
   if (!j) return;
   $('sku').value = j.sku || '';
   $('nume').value = j.nume || '';
-  $('pret').value = j.pret || '';
+  seteazaPretDinServer(j);
   if (j.existent) show('Produsul există deja — vezi mai jos.', 'bad');
-  else if (j.sku && j.nume && j.pret) {
-    const nota = /rostimport\.md/i.test(u) ? '\nVerifică prețul (serverul nu vede prețul din contul logat).' : '';
-    show(`Se va salva: ${pret()} MDL${$('minus').checked ? ' (-20% aplicat)' : ''}.${nota}`, nota ? 'warn' : 'ok');
+  else if (j.sku && j.nume && pret() > 0) {
+    const nota = /rostimport\.md/i.test(u) ? '\nVerifică prețul (serverul nu vede sesiunea logată).' : '';
+    const furn = j.furnizor ? `\nFurnizor: ${j.furnizor}` : '';
+    show(`Se va salva: ${pret()} MDL${$('minus').checked ? ' (-20% aplicat)' : ''}.${furn}${nota}`, nota ? 'warn' : 'ok');
   } else show('Nu am găsit tot. Completează manual.', 'bad');
 };
 
@@ -145,6 +192,7 @@ $('save').onclick = async () => {
   show(j.mesaj, 'ok');
   ['url', 'sku', 'nume', 'pret'].forEach(k => $(k).value = '');
   $('minus').checked = false;
+  actualizeazaTagFurnizor('');
   afiseaza(null);
 };
 
@@ -228,19 +276,24 @@ function marcaj(dest) {
     const reStop = /comentariu|în[\s\u00a0]+co[sșş]|adaug[aă][\s\u00a0]+în|pre[tțţ]ul[\s\u00a0]+(?:cu[\s\u00a0]+am[aă]nuntul|retail)|розничная|в[\s\u00a0]+корзину|add[\s\u00a0]+to[\s\u00a0]+cart/i;
     const w = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     const noduri = [];
-    let nod;
+    let nod, startH1 = -1;
     while ((nod = w.nextNode())) {
+      if (h1 && startH1 < 0 && h1.contains(nod)) startH1 = noduri.length;
       const txt = (nod.nodeValue || '').replace(/\s+/g, ' ').trim();
       if (!txt) continue;
       const par = nod.parentElement;
       if (!esteVizibil(par)) continue;
       noduri.push({ txt, par, taiat: esteTaiat(par) });
     }
-    let idx = -1;
-    for (let i = 0; i < noduri.length; i++) {
-      if (reEticheta.test(noduri[i].txt)) { idx = i; break; }
-      if (i + 1 < noduri.length && reEticheta.test(noduri[i].txt + ' ' + noduri[i + 1].txt)) { idx = i + 1; break; }
-    }
+    const cautaIdx = from => {
+      for (let i = from; i < noduri.length; i++) {
+        if (reEticheta.test(noduri[i].txt)) return i;
+        if (i + 1 < noduri.length && reEticheta.test(noduri[i].txt + ' ' + noduri[i + 1].txt)) return i + 1;
+      }
+      return -1;
+    };
+    let idx = startH1 >= 0 ? cautaIdx(startH1) : -1;
+    if (idx < 0) idx = cautaIdx(0);
     if (idx >= 0) {
       const parts = [noduri[idx].txt];
       for (let j = idx + 1; j < noduri.length && j <= idx + 12; j++) {
@@ -258,7 +311,7 @@ function marcaj(dest) {
       }
     }
     if (!pret) {
-      const allEl = [...document.querySelectorAll('*')].filter(el => el.children.length <= 4 && reEticheta.test(el.innerText || '') && esteVizibil(el));
+      const allEl = [...document.querySelectorAll('div,section,p,span,td,th,tr,li,label,h2,h3,h4,b,strong')].filter(el => el.children.length <= 4 && (el.textContent || '').length < 180 && reEticheta.test(el.textContent || '') && esteVizibil(el));
       for (const el of allEl) {
         const p = el.parentElement;
         if (!p) continue;
@@ -314,7 +367,8 @@ function marcaj(dest) {
 }
 
 $('copy').onclick = async () => {
-  const cod = 'javascript:' + encodeURIComponent(`(${marcaj})(${JSON.stringify(location.href.split(/[?#]/)[0])})`);
+  const fn = String(marcaj).replace(/\n\s+/g, ' ');
+  const cod = 'javascript:' + encodeURIComponent(`(${fn})(${JSON.stringify(location.href.split(/[?#]/)[0])})`);
   try {
     await navigator.clipboard.writeText(cod);
     show('Copiat (v2.1). Lipește-l în adresa marcajului din Safari.', 'ok');
@@ -341,9 +395,8 @@ async function primeste() {
   if (!$('sku').value && j.sku) $('sku').value = j.sku;
   if (!$('nume').value && j.nume) $('nume').value = j.nume;
   let dinServer = false;
-  if (!$('pret').value && j.pret && !(isRost && src === 'none')) {
-    $('pret').value = j.pret;
-    dinServer = true;
+  if (!$('pret').value && !(isRost && src === 'none')) {
+    dinServer = seteazaPretDinServer(j);
   }
   if (j.existent) show('Produsul există deja — vezi mai jos.', 'bad');
   else if (ver !== '2.1') {
@@ -353,11 +406,38 @@ async function primeste() {
   } else if (pret() > 0) {
     const eticheta = dinServer ? 'server' : (src === 'engros' ? 'en-gros din pagină' : src);
     const tip = (isRost && src !== 'engros') ? 'warn' : 'ok';
-    show(`Date preluate (${eticheta}). Se va salva: ${pret()} MDL${$('minus').checked ? ' (-20%)' : ''}.`, tip);
+    const furn = j.furnizor ? `\nFurnizor: ${j.furnizor}` : '';
+    show(`Date preluate (${eticheta}). Se va salva: ${pret()} MDL${$('minus').checked ? ' (-20%)' : ''}.${furn}`, tip);
   } else show('Date parțiale. Completează prețul și salvează.', 'bad');
 }
 primeste();
 window.onhashchange = primeste;
+function seteazaBadgeNoi(n) {
+  const el = $('badgeNoi');
+  if (!el) return;
+  const v = Number(n);
+  if (!isNaN(v) && v > 0) { el.textContent = v > 99 ? '99+' : String(v); el.hidden = false; }
+  else { el.textContent = ''; el.hidden = true; }
+  try { if (!isNaN(v) && v >= 0) sessionStorage.setItem('jocshop_noi_count', String(v)); } catch (e) {}
+}
+function actualizeazaBadgeNoi() {
+  try {
+    const cache = sessionStorage.getItem('jocshop_noi_count');
+    if (cache !== null && cache !== '') seteazaBadgeNoi(Number(cache));
+  } catch (e) {}
+  const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
+  if (!url || !token) return;
+  fetch(url, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+    body: JSON.stringify({ actiune: 'noi', doarNumar: true, token })
+  })
+    .then(r => r.json())
+    .then(j => { if (j && j.ok && typeof j.total === 'number') seteazaBadgeNoi(j.total); })
+    .catch(() => {});
+}
+window.addEventListener('pageshow', e => { if (e.persisted) actualizeazaBadgeNoi(); });
+actualizeazaBadgeNoi();
 </script>
 </body>
 </html>
