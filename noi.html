@@ -1,3 +1,15 @@
+
+
+
+
+Nicu Burlacu
+Plus
+
+
+noi_actualizat
+
+Exportă
+
 <!DOCTYPE html>
 <html lang="ro">
 <head>
@@ -7,6 +19,7 @@
 <title>Comenzi noi — JocShop</title>
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
+<script src="https://cdn.jsdelivr.net/npm/jsqr@1.4.0/dist/jsQR.js"></script>
 <style>
   :root { color-scheme: dark; }
   body { font-family: system-ui, Arial, sans-serif; margin: 0 auto; max-width: 508px; padding: 14px; box-sizing: border-box; background: #111; color: #f5f5f5; }
@@ -23,9 +36,16 @@
   .refresh { width: auto; margin: 0; padding: 9px 12px; background: #0a84ff; border: 0; border-radius: 8px; color: #fff; font: inherit; font-size: 14px; font-weight: 600; white-space: nowrap; }
   .refresh:disabled { opacity: 0.6; }
   input, select, button { box-sizing: border-box; width: 100%; padding: 11px; border: 1px solid #3a3a3c; border-radius: 8px; background: #2c2c2e; color: #fff; font: inherit; }
-  button { border: 0; font-weight: 600; background: #0a84ff; }
+  button { border: 0; font-weight: 600; background: #0a84ff; cursor: pointer; }
+  button:disabled { opacity: 0.55; }
   button.secondary { background: #3a3a3c; }
+  button.on { background: #ffd60a; color: #000; }
   #search { margin-top: 10px; font-size: 15px; }
+  .status-filters { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 8px; }
+  .status-filters button { width: auto; padding: 6px 9px; font-size: 12px; font-weight: 600; border-radius: 999px; background: #2c2c2e; border: 1px solid #3a3a3c; color: #d1d1d6; white-space: nowrap; line-height: 1.2; }
+  .status-filters button.zero:not(.active) { opacity: 0.55; }
+  .status-filters button.warn-chip:not(.active) { border-color: #ffd60a; color: #ffe066; }
+  .status-filters button.active { background: #0a84ff; border-color: #0a84ff; color: #fff; opacity: 1; }
   .filters { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; margin-top: 8px; }
   .filters button { padding: 8px 4px; font-size: 13px; background: #2c2c2e; border: 1px solid #3a3a3c; color: #d1d1d6; white-space: nowrap; }
   .filters button.active { background: #0a84ff; border-color: #0a84ff; color: #fff; }
@@ -43,6 +63,14 @@
   .badge.noawb { background: #6b4e00; color: #ffd60a; border: 1px solid #ffd60a; font-weight: 600; }
   .badge.awb { background: #1c5c33; color: #b7f5c8; }
   .badge.repeat { background: #1a4b84; color: #b8dcff; }
+  .badge.nostatus { background: #5a1f1b; color: #ffb4ae; border: 1px solid #ff6961; font-weight: 600; }
+  .badge.st-noua { background: #0d3a66; color: #8ec5ff; border: 1px solid #0a84ff; font-weight: 600; }
+  .badge.st-livrare { background: #1e3a5f; color: #a5d8ff; }
+  .badge.st-tentativa { background: #5f370e; color: #ffd8a8; border: 1px solid #ff9f0a; }
+  .badge.st-livrata { background: #1c5c33; color: #b7f5c8; }
+  .badge.st-incasata { background: #14532d; color: #86efac; border: 1px solid #30d158; font-weight: 600; }
+  .badge.st-retur { background: #611a15; color: #ffb4ae; }
+  .badge.st-anulata { background: #3a3a3c; color: #d1d1d6; }
   .client { margin-top: 8px; font-weight: 700; font-size: 16px; }
   .line { margin-top: 4px; font-size: 14px; line-height: 1.4; overflow-wrap: anywhere; }
   a.inline { color: #64b5ff; text-decoration: underline; }
@@ -58,13 +86,36 @@
   .totals { margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px 14px; font-size: 14px; align-items: baseline; }
   .totals .sum { font-weight: 700; font-size: 16px; color: #fff; }
   .obs { margin-top: 8px; padding: 8px 10px; border-radius: 8px; background: #2c2c2e; border-left: 3px solid #ffd60a; font-size: 13px; white-space: pre-line; overflow-wrap: anywhere; }
-  .status-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 10px; }
+  .scan-awb-btn { margin-top: 10px; padding: 10px 12px; font-size: 14px; background: #ffd60a; color: #000; border: 0; border-radius: 8px; font-weight: 700; }
+  .scan-awb-btn.has-awb { background: #2c2c2e; color: #f5f5f5; border: 1px solid #48484a; font-weight: 600; }
+  .status-row { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 8px; }
   .status-row select { padding: 10px; font-size: 14px; }
   .status-row button { width: auto; padding: 10px 14px; font-size: 14px; background: #0a84ff; }
   .actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
   .actions a, .actions button { display: block; padding: 9px 6px; border-radius: 8px; background: #3a3a3c; color: #fff; text-align: center; text-decoration: none; font-weight: 600; font-size: 14px; margin: 0; border: 0; }
   .actions a.call { background: #248a3d; }
   .empty { text-align: center; color: #98989f; padding: 24px 8px; font-size: 15px; }
+
+  /* Modal scanare AWB */
+  .modal-back { position: fixed; inset: 0; z-index: 100; background: rgba(0, 0, 0, 0.86); display: flex; align-items: center; justify-content: center; padding: 14px; box-sizing: border-box; }
+  .modal-back[hidden] { display: none; }
+  .modal-box { width: 100%; max-width: 440px; background: #1c1c1e; border: 1px solid #3a3a3c; border-radius: 14px; padding: 14px; box-sizing: border-box; max-height: 94vh; overflow-y: auto; }
+  .modal-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .modal-head h3 { margin: 0; font-size: 17px; }
+  .modal-close { width: auto; padding: 7px 11px; background: #3a3a3c; color: #fff; font-size: 15px; border-radius: 8px; }
+  .modal-sub { margin-top: 6px; font-size: 13px; color: #d1d1d6; line-height: 1.35; overflow-wrap: anywhere; }
+  .scan-box { position: relative; margin-top: 10px; border-radius: 10px; overflow: hidden; background: #000; aspect-ratio: 4 / 3; max-height: 44vh; width: 100%; }
+  .scan-box video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .scan-reticle { position: absolute; inset: 16% 14%; border: 2px solid rgba(255, 214, 10, 0.85); border-radius: 12px; box-shadow: 0 0 0 999px rgba(0, 0, 0, 0.25); pointer-events: none; }
+  .scan-controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+  .scan-controls button { padding: 10px 8px; font-size: 14px; }
+  #scanMsg { margin: 8px 0 0; padding: 9px 10px; border-radius: 8px; background: #2c2c2e; font-size: 13px; line-height: 1.35; white-space: pre-line; }
+  #scanMsg.ok { background: #1c5c33; }
+  #scanMsg.bad { background: #7a241c; }
+  #scanMsg.warn { background: #6b4e00; }
+  .manual-awb { display: grid; grid-template-columns: 1fr auto; gap: 6px; margin-top: 10px; }
+  .manual-awb input { padding: 10px; font-size: 15px; text-transform: uppercase; }
+  .manual-awb button { width: auto; padding: 10px 14px; font-size: 14px; background: #248a3d; }
 </style>
 </head>
 <body>
@@ -80,27 +131,83 @@
     <button id="refresh" class="refresh" type="button">🔄 Reîncarcă</button>
   </div>
   <input id="search" type="search" placeholder="Caută client, telefon, nr., AWB sau produs..." autocomplete="off">
-  <div class="filters" role="tablist">
+  <div id="statusFilters" class="status-filters" role="tablist" aria-label="Filtre după status"></div>
+  <div class="filters" role="tablist" aria-label="Filtre după AWB">
     <button type="button" data-f="toate" class="active">Toate</button>
     <button type="button" data-f="fara_awb">Fără AWB</button>
     <button type="button" data-f="cu_awb">Cu AWB</button>
   </div>
-  <p id="msg" role="status">Se încarcă comenzile noi...</p>
+  <p id="msg" role="status">Se încarcă comenzile...</p>
   <div id="list"></div>
+</div>
+
+<div id="awbModal" class="modal-back" hidden role="dialog" aria-modal="true" aria-labelledby="awbModalTitle">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3 id="awbModalTitle">Scanează AWB</h3>
+      <button id="scanClose" class="modal-close" type="button" aria-label="Închide scanerul">✕</button>
+    </div>
+    <div id="scanSub" class="modal-sub"></div>
+    <div class="scan-box">
+      <video id="scanVideo" playsinline muted></video>
+      <div class="scan-reticle" aria-hidden="true"></div>
+    </div>
+    <canvas id="scanCanvas" hidden></canvas>
+    <div class="scan-controls">
+      <button id="scanTorch" class="secondary" type="button">🔦 Bliț</button>
+      <button id="scanRestart" class="secondary" type="button">🔄 Repornește</button>
+    </div>
+    <p id="scanMsg" role="status">Se pornește camera...</p>
+    <div class="manual-awb">
+      <input id="scanManual" type="text" placeholder="Sau introdu codul AWB..." autocapitalize="characters" autocomplete="off" spellcheck="false">
+      <button id="scanSaveManual" type="button">Salvează</button>
+    </div>
+  </div>
 </div>
 
 <script>
 const $ = id => document.getElementById(id);
 const load = k => { try { return localStorage.getItem(k) || ''; } catch (e) { return ''; } };
+const STATUSURI_IMPLICITE = ['Nouă', 'În livrare', 'Tentativă de livrare', 'Livrată', 'Încasată', 'Retur/Refuz', 'Anulată'];
+
 let comenzi = [];
-let statusuri = ['În livrare', 'Tentativă de livrare', 'Livrată', 'Încasată', 'Retur/Refuz', 'Anulată'];
-let filtru = 'toate';
-let busy = false;
+let statusuri = STATUSURI_IMPLICITE.slice();
+let filtruStatus = 'noi_fara';
+let filtruAwb = 'toate';
+let contoare = { noi_fara: 0, fara: 0, toate: 0, peStatus: {} };
+let totalFiltru = 0;
+let trunchiat = false;
+let busyAction = false;
+let cerereSeq = 0;
 let linkuri = null;
 
+// Stare scaner AWB
+let scanTarget = null;
+let scanStream = null;
+let scanStarting = false;
+let scanTorchOn = false;
+let scanSaving = false;
+let scanDetector = null;
+let scanDetectBusy = false;
+let audio = null;
+
 function show(t, c) { $('msg').textContent = t; $('msg').className = c || ''; }
+function showScan(t, c) { $('scanMsg').textContent = t; $('scanMsg').className = c || ''; }
 function simplu(s) {
-  return String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  return String(s == null ? '' : s)
+    .trim()
+    .toLowerCase()
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[șş]/g, 's')
+    .replace(/[țţ]/g, 't')
+    .replace(/\s*\/\s*/g, '/');
+}
+function normalizeazaAwb(raw) {
+  const up = String(raw || '').trim().toUpperCase();
+  const match = up.match(/JOC[A-Z0-9]{6,20}/);
+  if (match) return match[0];
+  return up.replace(/-\d+\/\d+$/, '');
 }
 function formatMdl(n) {
   const v = Math.round((Number(n) || 0) * 100) / 100;
@@ -116,6 +223,29 @@ function curataAdresaHarta(a) {
   if (q && !/moldova/i.test(q)) q += ', Moldova';
   return q;
 }
+
+function unlockAudio() {
+  try {
+    if (navigator.audioSession) navigator.audioSession.type = 'playback';
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    if (audio.state !== 'running') audio.resume();
+  } catch (e) {}
+}
+function beep(freq, start, length) {
+  if (!audio) return;
+  try {
+    const o = audio.createOscillator(), g = audio.createGain();
+    o.type = 'square';
+    o.frequency.value = freq;
+    g.gain.value = 1;
+    o.connect(g); g.connect(audio.destination);
+    o.start(audio.currentTime + start);
+    o.stop(audio.currentTime + start + length);
+  } catch (e) {}
+}
+function signalScan() { beep(2000, 0, 0.22); navigator.vibrate?.([200, 80, 200]); }
+function signalError() { beep(300, 0, 0.25); beep(300, 0.35, 0.25); navigator.vibrate?.([400, 120, 400]); }
+
 function getLinkuri() {
   const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
   if (!url || !token) return Promise.resolve({});
@@ -130,28 +260,112 @@ function getLinkuri() {
   return linkuri;
 }
 
+function etichetaScurtaStatus(s) {
+  if (s === 'Tentativă de livrare') return 'Tentativă';
+  return s;
+}
+function etichetaFiltru(key) {
+  if (key === 'noi_fara') return 'Comenzi noi';
+  if (key === 'fara') return 'Fără status';
+  if (key === 'toate') return 'Toate comenzile';
+  return key;
+}
+function clasaStatusBadge(s) {
+  const n = simplu(s);
+  if (!n) return 'badge nostatus';
+  if (n === 'noua') return 'badge st-noua';
+  if (n === 'in livrare') return 'badge st-livrare';
+  if (n.includes('tentativ')) return 'badge st-tentativa';
+  if (n === 'livrata') return 'badge st-livrata';
+  if (n === 'incasata') return 'badge st-incasata';
+  if (n.includes('retur') || n.includes('refuz')) return 'badge st-retur';
+  if (n.includes('anulat')) return 'badge st-anulata';
+  return 'badge';
+}
+function statusImplicitSelect(statusCurent) {
+  const n = simplu(statusCurent);
+  let tinta = 'În livrare';
+  if (!n) tinta = 'Nouă';
+  else if (n === 'noua') tinta = 'În livrare';
+  else if (n === 'in livrare' || n.includes('tentativ')) tinta = 'Livrată';
+  else if (n === 'livrata') tinta = 'Încasată';
+  else tinta = statusCurent;
+  const match = statusuri.find(s => simplu(s) === simplu(tinta));
+  return match || statusuri[0] || 'În livrare';
+}
+function sePotrivesteFiltruStatus(status, key) {
+  const n = simplu(status);
+  if (key === 'noi_fara') return n === '' || n === 'noua';
+  if (key === 'fara') return n === '';
+  if (key === 'toate') return true;
+  return n === simplu(key);
+}
+function numarPeStatus(s) {
+  const map = contoare.peStatus || {};
+  if (typeof map[s] === 'number') return map[s];
+  const n = simplu(s);
+  const k = Object.keys(map).find(x => simplu(x) === n);
+  return k ? (Number(map[k]) || 0) : 0;
+}
+function construiesteStatusChipuri() {
+  const peSt = contoare.peStatus || {};
+  const extra = Object.keys(peSt).filter(s =>
+    Number(peSt[s]) > 0 && !statusuri.some(b => simplu(b) === simplu(s))
+  );
+  const lista = [
+    { key: 'noi_fara', label: 'Noi + fără', count: Number(contoare.noi_fara) || 0, title: 'Comenzi noi și fără status' },
+    { key: 'fara', label: 'Fără status', count: Number(contoare.fara) || 0, warn: true, title: 'Doar comenzi fără status' },
+    ...statusuri.map(s => ({ key: s, label: etichetaScurtaStatus(s), count: numarPeStatus(s), title: s })),
+    ...extra.map(s => ({ key: s, label: s, count: Number(peSt[s]) || 0, title: s })),
+    { key: 'toate', label: 'Toate', count: Number(contoare.toate) || 0, title: 'Toate comenzile' }
+  ];
+  const box = $('statusFilters');
+  box.replaceChildren();
+  lista.forEach(item => {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.dataset.sf = item.key;
+    b.title = item.title;
+    b.setAttribute('aria-pressed', item.key === filtruStatus ? 'true' : 'false');
+    b.textContent = `${item.label} (${item.count})`;
+    if (item.key === filtruStatus) b.classList.add('active');
+    else if (item.count === 0) b.classList.add('zero');
+    if (item.warn && item.count > 0 && item.key !== filtruStatus) b.classList.add('warn-chip');
+    b.onclick = () => {
+      if (filtruStatus === item.key) return;
+      filtruStatus = item.key;
+      filtruAwb = 'toate';
+      incarca();
+    };
+    box.appendChild(b);
+  });
+}
+
 function actualizeazaFiltre() {
+  construiesteStatusChipuri();
   const fara = comenzi.filter(c => !String(c.awb || '').trim()).length;
   const cu = comenzi.length - fara;
   document.querySelectorAll('.filters button').forEach(b => {
     const f = b.dataset.f;
-    b.classList.toggle('active', f === filtru);
+    b.classList.toggle('active', f === filtruAwb);
     if (f === 'toate') b.textContent = `Toate (${comenzi.length})`;
     else if (f === 'fara_awb') b.textContent = `Fără AWB (${fara})`;
     else b.textContent = `Cu AWB (${cu})`;
   });
-  $('titlu').textContent = comenzi.length ? `Comenzi noi (${comenzi.length})` : 'Comenzi noi';
-  seteazaBadgeNoi(comenzi.length);
+  const titluBaza = etichetaFiltru(filtruStatus);
+  const cntTitlu = filtruStatus === 'noi_fara' ? (Number(contoare.noi_fara) || comenzi.length) : totalFiltru || comenzi.length;
+  $('titlu').textContent = cntTitlu ? `${titluBaza} (${cntTitlu})` : titluBaza;
+  seteazaBadgeNoi(Number(contoare.noi_fara) || 0);
 }
 
 function getVizibile() {
   const q = simplu($('search').value.trim()).split(/\s+/).filter(Boolean);
   return comenzi.filter(c => {
     const areAwb = !!String(c.awb || '').trim();
-    if (filtru === 'fara_awb' && areAwb) return false;
-    if (filtru === 'cu_awb' && !areAwb) return false;
+    if (filtruAwb === 'fara_awb' && areAwb) return false;
+    if (filtruAwb === 'cu_awb' && !areAwb) return false;
     if (!q.length) return true;
-    const hay = simplu([c.nr, c.awb, c.data, c.client, c.telefon, c.adresa, c.sursa, c.observatii, (c.produse || []).join(' ')].join(' '));
+    const hay = simplu([c.nr, c.awb, c.status, c.data, c.client, c.telefon, c.adresa, c.sursa, c.observatii, (c.produse || []).join(' ')].join(' '));
     return q.every(w => hay.includes(w));
   });
 }
@@ -173,6 +387,13 @@ function creeazaCard(c, map) {
 
   const badges = document.createElement('div');
   badges.className = 'badges';
+
+  const stText = String(c.status || '').trim();
+  const bSt = document.createElement('span');
+  bSt.className = clasaStatusBadge(stText);
+  bSt.textContent = stText || '⚠️ Fără status';
+  badges.appendChild(bSt);
+
   const bAwb = document.createElement('span');
   if (String(c.awb || '').trim()) {
     bAwb.className = 'badge awb';
@@ -182,6 +403,7 @@ function creeazaCard(c, map) {
     bAwb.textContent = '⚠️ Fără AWB';
   }
   badges.appendChild(bAwb);
+
   if (c.tipClient) {
     const bTip = document.createElement('span');
     bTip.className = /repetat/i.test(c.tipClient) ? 'badge repeat' : 'badge';
@@ -299,12 +521,20 @@ function creeazaCard(c, map) {
     el.appendChild(obs);
   }
 
+  const btnAwb = document.createElement('button');
+  btnAwb.type = 'button';
+  const areAwb = !!String(c.awb || '').trim();
+  btnAwb.className = areAwb ? 'scan-awb-btn has-awb' : 'scan-awb-btn';
+  btnAwb.textContent = areAwb ? `📷 Schimbă AWB (${c.awb})` : '📷 Scanează AWB';
+  btnAwb.onclick = () => deschideScanerAwb(c);
+  el.appendChild(btnAwb);
+
   const statusRow = document.createElement('div');
   statusRow.className = 'status-row';
   const sel = document.createElement('select');
   sel.setAttribute('aria-label', 'Status nou');
   statusuri.forEach(s => sel.add(new Option(s, s)));
-  if (statusuri.includes('În livrare')) sel.value = 'În livrare';
+  sel.value = statusImplicitSelect(c.status);
   const btnSt = document.createElement('button');
   btnSt.type = 'button';
   btnSt.textContent = 'Schimbă';
@@ -363,14 +593,16 @@ function randeaza(map) {
   if (!comenzi.length) {
     const e = document.createElement('div');
     e.className = 'empty';
-    e.textContent = 'Nu există comenzi cu statusul „Nouă”.';
+    e.textContent = filtruStatus === 'noi_fara'
+      ? 'Nu există comenzi noi sau fără status.'
+      : `Nu există comenzi pentru filtrul „${etichetaFiltru(filtruStatus)}”.`;
     list.appendChild(e);
     return;
   }
   if (!viz.length) {
     const e = document.createElement('div');
     e.className = 'empty';
-    e.textContent = 'Nicio comandă nu corespunde filtrului curent.';
+    e.textContent = 'Nicio comandă nu corespunde filtrului / căutării curente.';
     list.appendChild(e);
     return;
   }
@@ -379,18 +611,52 @@ function randeaza(map) {
 
 function mesajSumar() {
   const viz = getVizibile();
-  if (!comenzi.length) return show('Nu există comenzi noi.', 'ok');
+  if (!comenzi.length) {
+    return show(filtruStatus === 'noi_fara'
+      ? 'Nu există comenzi noi sau fără status.'
+      : `Nu există comenzi (${etichetaFiltru(filtruStatus)}).`, 'ok');
+  }
   const suma = viz.reduce((s, c) => s + (Number(c.total) || 0), 0);
-  const eticheta = viz.length === 1 ? 'comandă nouă' : 'comenzi noi';
-  show(`${viz.length} ${eticheta} · Total: ${formatMdl(suma)}`, 'ok');
+  const eticheta = viz.length === 1 ? 'comandă' : 'comenzi';
+  let text = `${viz.length} ${eticheta} (${etichetaFiltru(filtruStatus)}) · Total: ${formatMdl(suma)}`;
+  if (trunchiat) text += `\nAfișate cele mai recente ${comenzi.length} din ${totalFiltru}.`;
+  show(text, 'ok');
+}
+
+function actualizeazaContoareLocal(statusVechi, statusNou) {
+  const nVechi = simplu(statusVechi);
+  const nNou = simplu(statusNou);
+  if (nVechi === nNou) return;
+  if (!contoare.peStatus) contoare.peStatus = {};
+  if (!nVechi) {
+    contoare.fara = Math.max(0, (Number(contoare.fara) || 0) - 1);
+    contoare.noi_fara = Math.max(0, (Number(contoare.noi_fara) || 0) - 1);
+  } else {
+    const kV = Object.keys(contoare.peStatus).find(x => simplu(x) === nVechi) || statusVechi;
+    contoare.peStatus[kV] = Math.max(0, (Number(contoare.peStatus[kV]) || 0) - 1);
+    if (nVechi === 'noua') contoare.noi_fara = Math.max(0, (Number(contoare.noi_fara) || 0) - 1);
+  }
+  if (!nNou) {
+    contoare.fara = (Number(contoare.fara) || 0) + 1;
+    contoare.noi_fara = (Number(contoare.noi_fara) || 0) + 1;
+  } else {
+    const kN = statusuri.find(x => simplu(x) === nNou) || Object.keys(contoare.peStatus).find(x => simplu(x) === nNou) || statusNou;
+    contoare.peStatus[kN] = (Number(contoare.peStatus[kN]) || 0) + 1;
+    if (nNou === 'noua') contoare.noi_fara = (Number(contoare.noi_fara) || 0) + 1;
+  }
 }
 
 async function schimbaStatus(c, statusNou, btn) {
-  if (busy) return;
+  if (busyAction) return;
   const label = c.nr ? `#${c.nr}` : `rândul ${c.rand}`;
-  if (!confirm(`Schimbi comanda ${label} în „${statusNou}”?\nClientul poate primi SMS.`)) return;
+  const stVechi = String(c.status || '').trim();
+  if (simplu(stVechi) === simplu(statusNou)) {
+    return show(`${label} are deja statusul „${statusNou}”.`, 'warn');
+  }
+  const deLa = stVechi || 'Fără status';
+  if (!confirm(`Schimbi comanda ${label} din „${deLa}” în „${statusNou}”?\nClientul poate primi SMS.`)) return;
   const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
-  busy = true;
+  busyAction = true;
   btn.disabled = true;
   show(`Se actualizează ${label}...`);
   try {
@@ -402,6 +668,7 @@ async function schimbaStatus(c, statusNou, btn) {
         rand: c.rand,
         nr: c.nr || '',
         telefon: c.telefon || '',
+        client: c.client || '',
         status: statusNou,
         token
       })
@@ -410,7 +677,12 @@ async function schimbaStatus(c, statusNou, btn) {
     if (!j.ok) {
       show(j.mesaj, 'bad');
     } else {
-      comenzi = comenzi.filter(x => x.rand !== c.rand);
+      actualizeazaContoareLocal(stVechi, statusNou);
+      c.status = statusNou;
+      if (!sePotrivesteFiltruStatus(statusNou, filtruStatus)) {
+        comenzi = comenzi.filter(x => x.rand !== c.rand);
+        totalFiltru = Math.max(0, totalFiltru - 1);
+      }
       const map = await getLinkuri();
       randeaza(map);
       show(`${label}: ${j.mesaj}`, 'ok');
@@ -419,9 +691,212 @@ async function schimbaStatus(c, statusNou, btn) {
     show('Nu am primit confirmare. Verifică în tabel înainte de a repeta.', 'bad');
   }
   btn.disabled = false;
-  busy = false;
+  busyAction = false;
 }
 
+// ===== Scaner AWB în modal =====
+function opresteCameraScan() {
+  scanStream?.getTracks().forEach(t => t.stop());
+  scanStream = null;
+  scanTorchOn = false;
+  $('scanTorch').className = 'secondary';
+  $('scanVideo').srcObject = null;
+}
+function inchideScanerAwb() {
+  opresteCameraScan();
+  scanTarget = null;
+  scanSaving = false;
+  $('scanSaveManual').disabled = false;
+  $('awbModal').hidden = true;
+}
+async function pornesteCameraScan() {
+  if (scanStream || scanStarting || !scanTarget) return;
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+    return showScan('Camera nu este disponibilă în acest browser. Poți introduce codul AWB manual jos.', 'warn');
+  }
+  scanStarting = true;
+  showScan('Se pornește camera...');
+  try {
+    scanStream = await navigator.mediaDevices.getUserMedia({
+      video: { facingMode: { ideal: 'environment' }, width: { ideal: 1280 }, height: { ideal: 720 } }
+    });
+    if (!scanTarget) {
+      opresteCameraScan();
+      scanStarting = false;
+      return;
+    }
+    const video = $('scanVideo');
+    video.srcObject = scanStream;
+    await video.play();
+    if (!window.jsQR) {
+      showScan('Biblioteca QR nu s-a încărcat. Poți introduce codul AWB manual jos.', 'warn');
+    } else {
+      showScan('Îndreaptă camera spre codul QR de pe AWB.');
+    }
+    scanLoop();
+  } catch (e) {
+    opresteCameraScan();
+    showScan('Camera nu pornește (' + (e && e.name ? e.name : e) + '). Introdu AWB manual jos.', 'bad');
+  }
+  scanStarting = false;
+}
+function scanLoop() {
+  if (!scanStream || !scanTarget || scanSaving) return;
+  const video = $('scanVideo');
+  if (video.readyState === video.HAVE_ENOUGH_DATA) {
+    const canvas = $('scanCanvas');
+    const vw = video.videoWidth || 640, vh = video.videoHeight || 480;
+    const scale = vw > 960 ? 960 / vw : 1;
+    canvas.width = Math.round(vw * scale);
+    canvas.height = Math.round(vh * scale);
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+
+    if (window.jsQR) {
+      const img = ctx.getImageData(0, 0, canvas.width, canvas.height);
+      const qr = window.jsQR(img.data, img.width, img.height);
+      if (qr && qr.data) {
+        proceseazaCodAwbScanat(qr.data);
+        return;
+      }
+    }
+    if (scanDetector && !scanDetectBusy) {
+      scanDetectBusy = true;
+      scanDetector.detect(canvas).then(codes => {
+        scanDetectBusy = false;
+        if (codes && codes.length && codes[0].rawValue && scanStream && scanTarget && !scanSaving) {
+          proceseazaCodAwbScanat(codes[0].rawValue);
+        }
+      }).catch(() => { scanDetectBusy = false; });
+    }
+  }
+  requestAnimationFrame(scanLoop);
+}
+function deschideScanerAwb(c) {
+  unlockAudio();
+  scanTarget = c;
+  scanSaving = false;
+  $('scanSaveManual').disabled = false;
+  $('scanManual').value = '';
+  const label = c.nr ? `#${c.nr}` : `Rând ${c.rand}`;
+  const sub = [label, c.client, c.awb ? `AWB actual: ${c.awb}` : 'Fără AWB momentan'].filter(Boolean).join(' · ');
+  $('awbModalTitle').textContent = c.awb ? 'Schimbă AWB' : 'Scanează AWB';
+  $('scanSub').textContent = sub;
+  $('awbModal').hidden = false;
+  if (!scanDetector && 'BarcodeDetector' in window) {
+    try {
+      scanDetector = new window.BarcodeDetector({ formats: ['qr_code', 'code_128', 'code_39', 'ean_13'] });
+    } catch (e) { scanDetector = null; }
+  }
+  pornesteCameraScan();
+}
+function proceseazaCodAwbScanat(raw) {
+  const cod = normalizeazaAwb(raw);
+  if (!cod || cod.length < 3) {
+    signalError();
+    showScan('Cod invalid: ' + String(raw || '').trim(), 'bad');
+    return;
+  }
+  signalScan();
+  opresteCameraScan();
+  $('scanManual').value = cod;
+  salveazaAwb(cod, false);
+}
+async function salveazaAwb(raw, fortat) {
+  if (!scanTarget || scanSaving) return;
+  const c = scanTarget;
+  const cod = normalizeazaAwb(raw);
+  if (!cod || cod.length < 3) {
+    return showScan('Introdu un cod AWB valid (minim 3 caractere).', 'bad');
+  }
+  const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
+  if (!url || !token) return showScan('Completează URL și Token în pagina Scaner.', 'bad');
+
+  const label = c.nr ? `#${c.nr}` : `rândul ${c.rand}`;
+  const existent = String(c.awb || '').trim().toUpperCase();
+  if (!fortat && existent && normalizeazaAwb(existent) === cod) {
+    show(`${label}: AWB ${existent} este deja salvat.`, 'ok');
+    return inchideScanerAwb();
+  }
+  if (!fortat && existent && !confirm(`Comanda ${label} are deja AWB „${existent}”.\nÎl înlocuiești cu „${cod}”?`)) {
+    showScan('Înlocuirea a fost anulată. Poți scana alt cod sau închide.', 'warn');
+    return;
+  }
+
+  scanSaving = true;
+  $('scanSaveManual').disabled = true;
+  showScan(`Se salvează ${cod} pe comanda ${label}...`);
+  try {
+    const r = await fetch(url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+      body: JSON.stringify({
+        actiune: 'awb',
+        rand: c.rand,
+        nr: c.nr || '',
+        telefon: c.telefon || '',
+        client: c.client || '',
+        awb: cod,
+        fortat: !!fortat,
+        token
+      })
+    });
+    const j = await r.json();
+    if (!j.ok) {
+      if (j.duplicat) {
+        signalError();
+        if (confirm(`${j.mesaj}\n\nVrei să salvezi oricum „${cod}” și pe comanda ${label}?`)) {
+          scanSaving = false;
+          $('scanSaveManual').disabled = false;
+          return salveazaAwb(cod, true);
+        }
+        showScan(j.mesaj + ' Salvare anulată.', 'warn');
+      } else if (/necunoscut/i.test(String(j.mesaj || ''))) {
+        showScan('Actualizează ComandaWeb.gs în Apps Script și publică o versiune nouă (Deploy → Manage deployments → Edit → New version).', 'warn');
+      } else {
+        signalError();
+        showScan(j.mesaj || 'Eroare la salvarea AWB.', 'bad');
+      }
+      scanSaving = false;
+      $('scanSaveManual').disabled = false;
+      return;
+    }
+
+    c.awb = j.awb || cod;
+    const map = await getLinkuri();
+    randeaza(map);
+    show(`${label}: ${j.mesaj}`, 'ok');
+    inchideScanerAwb();
+  } catch (e) {
+    signalError();
+    showScan('Nu am primit confirmare de la script. Verifică în tabel înainte de a repeta.', 'bad');
+    scanSaving = false;
+    $('scanSaveManual').disabled = false;
+  }
+}
+
+$('scanClose').onclick = inchideScanerAwb;
+$('awbModal').onclick = e => { if (e.target === $('awbModal')) inchideScanerAwb(); };
+$('scanRestart').onclick = () => { unlockAudio(); opresteCameraScan(); pornesteCameraScan(); };
+$('scanTorch').onclick = async () => {
+  const track = scanStream?.getVideoTracks()[0];
+  if (!track) return showScan('Pornește mai întâi camera.', 'bad');
+  if (!track.getCapabilities?.().torch) return showScan('Acest browser nu permite controlul blițului.', 'bad');
+  try {
+    await track.applyConstraints({ advanced: [{ torch: !scanTorchOn }] });
+    scanTorchOn = !scanTorchOn;
+    $('scanTorch').className = scanTorchOn ? 'on' : 'secondary';
+  } catch (e) {
+    showScan('Blițul nu a pornit: ' + e, 'bad');
+  }
+};
+$('scanSaveManual').onclick = () => { unlockAudio(); salveazaAwb($('scanManual').value, false); };
+$('scanManual').onkeydown = e => { if (e.key === 'Enter') { unlockAudio(); salveazaAwb(e.target.value, false); } };
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('awbModal').hidden) inchideScanerAwb(); });
+window.addEventListener('pagehide', opresteCameraScan);
+document.addEventListener('visibilitychange', () => { if (document.hidden) opresteCameraScan(); });
+
+// ===== Încărcare listă =====
 async function incarca() {
   const url = load('jocshop_qr_url'), token = load('jocshop_qr_token');
   if (!url || !token) {
@@ -429,19 +904,20 @@ async function incarca() {
     randeaza({});
     return show('Completează URL și Token în pagina Scaner.', 'bad');
   }
-  if (busy) return;
-  busy = true;
+  const reqId = ++cerereSeq;
   $('refresh').disabled = true;
-  show('Se încarcă comenzile noi...');
+  construiesteStatusChipuri();
+  show(`Se încarcă: ${etichetaFiltru(filtruStatus)}...`);
   try {
     const [r, map] = await Promise.all([
       fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'text/plain;charset=utf-8' },
-        body: JSON.stringify({ actiune: 'noi', token })
+        body: JSON.stringify({ actiune: 'noi', filtruStatus, token })
       }),
       getLinkuri()
     ]);
+    if (reqId !== cerereSeq) return;
     const j = await r.json();
     if (!j.ok) {
       const m = String(j.mesaj || '');
@@ -451,28 +927,48 @@ async function incarca() {
         show(m || 'Eroare la încărcare.', 'bad');
       }
       comenzi = [];
+      totalFiltru = 0;
+      trunchiat = false;
       randeaza(map);
     } else {
       comenzi = Array.isArray(j.comenzi) ? j.comenzi : [];
       if (Array.isArray(j.statusuri) && j.statusuri.length) {
-        const alte = j.statusuri.filter(s => simplu(s) !== 'noua');
-        if (alte.length) statusuri = alte;
+        statusuri = j.statusuri.slice();
       }
+      if (j.contoare && typeof j.contoare === 'object') {
+        contoare = j.contoare;
+      } else {
+        // Compatibilitate cu backend vechi (fără contoare)
+        const nrNoi = comenzi.filter(x => simplu(x.status) === 'noua').length;
+        const nrFara = comenzi.filter(x => !simplu(x.status)).length;
+        contoare = {
+          noi_fara: nrNoi + nrFara,
+          fara: nrFara,
+          toate: comenzi.length,
+          peStatus: { 'Nouă': nrNoi }
+        };
+      }
+      totalFiltru = typeof j.totalFiltru === 'number' ? j.totalFiltru : comenzi.length;
+      trunchiat = !!j.trunchiat;
       randeaza(map);
-      mesajSumar();
+      if (!j.contoare && filtruStatus !== 'noi_fara' && filtruStatus !== 'Nouă') {
+        show('Actualizează ComandaWeb.gs în Apps Script pentru comenzi fără status, filtre pe toate statusurile și salvarea AWB scanat.', 'warn');
+      } else {
+        mesajSumar();
+      }
     }
   } catch (e) {
+    if (reqId !== cerereSeq) return;
     show('Nu am primit răspuns de la script.', 'bad');
   }
-  $('refresh').disabled = false;
-  busy = false;
+  if (reqId === cerereSeq) $('refresh').disabled = false;
 }
 
 $('refresh').onclick = incarca;
 $('search').oninput = () => getLinkuri().then(map => { randeaza(map); mesajSumar(); });
 document.querySelectorAll('.filters button').forEach(b => {
   b.onclick = () => {
-    filtru = b.dataset.f;
+    filtruAwb = b.dataset.f;
     getLinkuri().then(map => { randeaza(map); mesajSumar(); });
   };
 });
